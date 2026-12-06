@@ -174,7 +174,7 @@ Değerlendirmede kullanılabilecek kullanıcılar uygulama ilk açıldığında 
 | Kullanıcı adı | Parola | Rol | Durum | Yapabildikleri |
 |---|---|---|---|---|
 | `admin` | `admin123` | `ROLE_ADMIN` | Aktif | Okuma, ekleme/güncelleme, silme, tüm Actuator uçları |
-| `company` | `company123` | `ROLE_COMPANY` | Aktif | Okuma, ekleme/güncelleme (PATCH dahil) |
+| `company` | `company123` | `ROLE_COMPANY` | Aktif | Okuma, ekleme/güncelleme (PATCH dahil). "Demo Teknoloji A.S." şirketine bağlıdır, yalnızca kendi şirketinin kayıtlarını değiştirebilir |
 | `reader` | `reader123` | `ROLE_READONLY` | Aktif | Yalnızca okuma (GET) |
 | `passive` | `passive123` | `ROLE_COMPANY` | **Pasif** | Giriş reddedilir (401) |
 
@@ -195,6 +195,8 @@ Yetkilendirme HTTP metodu ve yol üzerinden uygulanır. Kimlik doğrulaması yok
 | `GET /actuator/metrics` | ❌ 403 | ❌ 403 | ✅ |
 | `GET /actuator/health`, `/actuator/info` | Açık | Açık | Açık |
 
+> **Şirket sahipliği:** `COMPANY` rolündeki kullanıcı bir şirkete bağlıdır (`users.company_id`). Yalnızca kendi şirketini güncelleyebilir (`PUT`/`PATCH /api/companies/{id}`) ve yalnızca kendi şirketi adına rezervasyon oluşturabilir, güncelleyebilir ve iptal edebilir. Başka bir şirketin kaydına yapılan istek **403** döner. `ADMIN` bu kısıttan muaftır. Bağlı şirketin kimliği `GET /api/me` ile görülür.
+>
 > Bazı iş kuralları servis katmanında denetlenir ve ihlalde **400** döner: rezervasyonu olan şirket veya stant silinemez, salonu olan fuar silinemez, stantı olan salon veya stant tipi silinemez, aynı stant kodu veya stant tipi adı ikinci kez kullanılamaz, çakışan rezervasyon ile salon elektrik/ağ portu kapasitesi aşımı reddedilir.
 
 ---
@@ -213,6 +215,7 @@ Uygulama temel olarak şu kaynakları sunar. Tüm uçların parametre, istek ve 
 | `/api/booths` | Salonlardaki stantların yönetimi (durum yönetimi ve çakışma kontrolleri) |
 | `/api/reservations` | Şirketlerin stant rezervasyonları; onay/ret (`POST /{id}/approve`, `/{id}/reject`, yalnızca ADMIN) ve iptal (`POST /{id}/cancel`) |
 | `/api/pricing/quote` | Stant fiyat teklifi (`?basePrice=&days=&plan=standard\|early`). `@Primary` / `@Qualifier` ile seçilen iki fiyatlama gerçekleştirimi |
+| `/api/me` | Giriş yapan kullanıcının adı, rolleri ve bağlı olduğu şirket kimliği |
 | `/api/system/info` | Uygulama bilgisi (tembel `@Lazy` oluşturulan servisten gelir) |
 
 Örnek istek gövdesi (`POST` / `PUT /api/companies`):
@@ -246,15 +249,17 @@ Tüm hatalar ortak bir JSON modeliyle döner. HTTP durum kodu ile gövdedeki `st
 |---|---|
 | 400 | Doğrulama hatası, bozuk JSON, geçersiz parametre tipi |
 | 401 | Kimlik bilgisi yok, yanlış parola, pasif kullanıcı |
-| 403 | Kimliği doğrulanmış kullanıcının yetkisi yok |
+| 403 | Kimliği doğrulanmış kullanıcının yetkisi yok (rol yetersiz veya başka şirketin kaydı) |
 | 404 | Kayıt veya endpoint bulunamadı |
+| 405 | Adres için desteklenmeyen HTTP metodu (`Allow` başlığı döner) |
+| 415 | Desteklenmeyen içerik tipi (gövde `application/json` olmalı) |
 | 500 | Beklenmeyen sunucu hatası (ayrıntı sunucu günlüğüne yazılır) |
 
 ---
 
 ## Postman Koleksiyonu
 
-`FairOptima.postman_collection.json` dosyasını Postman'de **Import** ile içe aktarın. Tek koleksiyon tüm modülleri kapsar (101 istek, 8 klasör).
+`FairOptima.postman_collection.json` dosyasını Postman'de **Import** ile içe aktarın. Tek koleksiyon tüm modülleri kapsar (106 istek, 8 klasör).
 
 - **Base URL ve kimlik bilgileri koleksiyon değişkenleridir:** `baseUrl`, `adminUser`/`adminPass`, `companyUser`/`companyPass`, `readerUser`/`readerPass`, `passiveUser`/`passivePass`. Farklı bir adres veya parola kullanıyorsanız yalnızca bu değişkenleri güncelleyin.
 - **Boş bir veritabanıyla ve uygulama çalışırken**, **Collection Runner** ile 1'den 8'e sırayla çalıştırın. Bazı istekler öncekilerin ürettiği `id`'leri (`companyId`, `fairId`, `hallId`, `boothTypeId`, `boothId`, `reservationId`) değişkenler aracılığıyla kullanır.

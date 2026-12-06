@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "FairOptima REST API",
-    "description": "Tum modullerin istekleri. Bos bir veritabaniyla uygulama calisirken Collection Runner ile 1'den 8'e sirayla calistirin. 5. klasor fuar, salon, stant tipi ve stant olusturur ve id'lerini degiskenlere yazar, 6-7. klasorler bunlari kullanir, 8. klasor hepsini siler.",
+    "description": "Tum modullerin istekleri. Bos bir veritabaniyla uygulama calisirken Collection Runner ile 1'den 8'e sirayla calistirin. 5. klasor fuar, salon, stant tipi ve stant olusturur, 6-7. klasorler bunlari kullanir, 8. klasor siler. COMPANY kullanicisi 'Demo Teknoloji A.S.' sirketine bagli oldugu icin yalnizca kendi sirketinin kayitlarini degistirebilir.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -379,6 +379,56 @@
       "name": "2 - Rol bazli yetki (company / reader)",
       "item": [
         {
+          "name": "COMPANY kendi sirket bilgisini al (GET /api/me) - 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Durum kodu 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Kullanici bir sirkete bagli\", function () {",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.username).to.eql(\"company\");",
+                  "    pm.expect(j.roles).to.include(\"ROLE_COMPANY\");",
+                  "    pm.expect(j.companyId).to.be.a(\"number\");",
+                  "    pm.collectionVariables.set(\"ownCompanyId\", j.companyId);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{companyUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{companyPass}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            }
+          }
+        },
+        {
           "name": "COMPANY ile olustur (POST) - 201",
           "event": [
             {
@@ -441,7 +491,7 @@
           }
         },
         {
-          "name": "COMPANY ile PATCH - 200",
+          "name": "COMPANY kendi sirketini PATCH - 200",
           "event": [
             {
               "listen": "test",
@@ -449,6 +499,71 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Durum kodu 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{companyUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{companyPass}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/companies/{{ownCompanyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "companies",
+                "{{ownCompanyId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sector\": \"Yapay Zeka\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "COMPANY baska sirketi PATCH - 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Durum kodu 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"ErrorResponse JSON govdesi\", function () {",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.status).to.eql(403);",
+                  "    pm.expect(j).to.have.property(\"error\");",
+                  "    pm.expect(j).to.have.property(\"message\");",
+                  "    pm.expect(j).to.have.property(\"timestamp\");",
+                  "});"
                 ]
               }
             }
@@ -490,6 +605,71 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"sector\": \"Yapay Zeka\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "COMPANY baska sirketi PUT - 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Durum kodu 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"ErrorResponse JSON govdesi\", function () {",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.status).to.eql(403);",
+                  "    pm.expect(j).to.have.property(\"error\");",
+                  "    pm.expect(j).to.have.property(\"message\");",
+                  "    pm.expect(j).to.have.property(\"timestamp\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{companyUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{companyPass}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/companies/{{companyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "companies",
+                "{{companyId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Teknoloji A.S.\",\n  \"sector\": \"Yazilim\",\n  \"contactEmail\": \"info@teknoloji.com\",\n  \"website\": \"https://teknoloji.com\",\n  \"description\": \"Yazilim ve bulut cozumleri\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1329,6 +1509,134 @@
                 "companies",
                 "1"
               ]
+            }
+          }
+        },
+        {
+          "name": "415 - Desteklenmeyen icerik tipi (text/plain)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Durum kodu 415\", function () { pm.response.to.have.status(415); });",
+                  "pm.test(\"ErrorResponse JSON govdesi\", function () {",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.status).to.eql(415);",
+                  "    pm.expect(j).to.have.property(\"error\");",
+                  "    pm.expect(j).to.have.property(\"message\");",
+                  "    pm.expect(j).to.have.property(\"timestamp\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPass}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/companies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "companies"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "merhaba",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "405 - Desteklenmeyen HTTP metodu (PUT /api/companies)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Durum kodu 405\", function () { pm.response.to.have.status(405); });",
+                  "pm.test(\"ErrorResponse JSON govdesi\", function () {",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.status).to.eql(405);",
+                  "    pm.expect(j).to.have.property(\"error\");",
+                  "    pm.expect(j).to.have.property(\"message\");",
+                  "    pm.expect(j).to.have.property(\"timestamp\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPass}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/companies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "companies"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Teknoloji A.S.\",\n  \"sector\": \"Yazilim\",\n  \"contactEmail\": \"info@teknoloji.com\",\n  \"website\": \"https://teknoloji.com\",\n  \"description\": \"Yazilim ve bulut cozumleri\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         }
@@ -3647,64 +3955,50 @@
       "name": "6 - Reservation akisi",
       "item": [
         {
-          "name": "01 Hazirlik: sirket olustur (admin)",
+          "name": "01 Hazirlik: COMPANY kullanicisinin sirket id'si (GET /api/me)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Durum kodu 201\", function () { pm.response.to.have.status(201); });",
-                  "pm.test(\"resCompanyId degiskene kaydedildi\", function () {",
+                  "pm.test(\"Durum kodu 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"resCompanyId kaydedildi\", function () {",
                   "    const j = pm.response.json();",
-                  "    pm.expect(j.id).to.be.a(\"number\");",
-                  "    pm.collectionVariables.set(\"resCompanyId\", j.id);",
+                  "    pm.expect(j.companyId).to.be.a(\"number\");",
+                  "    pm.collectionVariables.set(\"resCompanyId\", j.companyId);",
                   "});"
                 ]
               }
             }
           ],
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "method": "GET",
+            "header": [],
             "auth": {
               "type": "basic",
               "basic": [
                 {
                   "key": "username",
-                  "value": "{{adminUser}}",
+                  "value": "{{companyUser}}",
                   "type": "string"
                 },
                 {
                   "key": "password",
-                  "value": "{{adminPass}}",
+                  "value": "{{companyPass}}",
                   "type": "string"
                 }
               ]
             },
             "url": {
-              "raw": "{{baseUrl}}/api/companies",
+              "raw": "{{baseUrl}}/api/me",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "companies"
+                "me"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Teknoloji A.S.\",\n  \"sector\": \"Yazilim\",\n  \"contactEmail\": \"info@teknoloji.com\",\n  \"website\": \"https://teknoloji.com\",\n  \"description\": \"Yazilim ve bulut cozumleri\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -4960,7 +5254,7 @@
           }
         },
         {
-          "name": "25 Olmayan sirket - 404",
+          "name": "25 Olmayan sirket (admin) - 404",
           "event": [
             {
               "listen": "test",
@@ -4992,12 +5286,12 @@
               "basic": [
                 {
                   "key": "username",
-                  "value": "{{companyUser}}",
+                  "value": "{{adminUser}}",
                   "type": "string"
                 },
                 {
                   "key": "password",
-                  "value": "{{companyPass}}",
+                  "value": "{{adminPass}}",
                   "type": "string"
                 }
               ]
@@ -5227,6 +5521,70 @@
               }
             }
           }
+        },
+        {
+          "name": "30 COMPANY baska sirket adina rezervasyon - 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Durum kodu 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"ErrorResponse JSON govdesi\", function () {",
+                  "    const j = pm.response.json();",
+                  "    pm.expect(j.status).to.eql(403);",
+                  "    pm.expect(j).to.have.property(\"error\");",
+                  "    pm.expect(j).to.have.property(\"message\");",
+                  "    pm.expect(j).to.have.property(\"timestamp\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{companyUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{companyPass}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"boothId\": {{boothId}},\n  \"companyId\": {{companyId}},\n  \"startDate\": \"{{startDate}}\",\n  \"endDate\": \"{{endDate}}\",\n  \"requestedPowerKw\": 2.5,\n  \"requestedNetworkPorts\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -5408,50 +5766,6 @@
               ]
             }
           }
-        },
-        {
-          "name": "Rezervasyon sirketini sil - 204",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Durum kodu 204\", function () { pm.response.to.have.status(204); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{adminUser}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPass}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/companies/{{resCompanyId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "companies",
-                "{{resCompanyId}}"
-              ]
-            }
-          }
         }
       ]
     }
@@ -5544,6 +5858,10 @@
     {
       "key": "endDate",
       "value": "2026-12-03"
+    },
+    {
+      "key": "ownCompanyId",
+      "value": "1"
     }
   ]
 }

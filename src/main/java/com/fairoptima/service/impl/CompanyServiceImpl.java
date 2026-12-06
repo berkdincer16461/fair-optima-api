@@ -8,6 +8,7 @@ import com.fairoptima.exception.BadRequestException;
 import com.fairoptima.exception.ResourceNotFoundException;
 import com.fairoptima.repository.CompanyRepository;
 import com.fairoptima.repository.ReservationRepository;
+import com.fairoptima.security.CurrentUser;
 import com.fairoptima.service.CompanyService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +53,7 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional
     public CompanyResponse update(Long id, CompanyRequest request) {
+        CurrentUser.assertOwnsCompany(id);
         Company company = findOrThrow(id);
         apply(company, request);
         return toResponse(companyRepository.update(company));
@@ -60,6 +62,7 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional
     public CompanyResponse patch(Long id, CompanyPatchRequest request) {
+        CurrentUser.assertOwnsCompany(id);
         Company company = findOrThrow(id);
         if (request.name() != null) company.setName(request.name());
         if (request.sector() != null) company.setSector(request.sector());

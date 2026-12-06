@@ -16,6 +16,7 @@ import com.fairoptima.exception.ResourceNotFoundException;
 import com.fairoptima.repository.BoothRepository;
 import com.fairoptima.repository.CompanyRepository;
 import com.fairoptima.repository.ReservationRepository;
+import com.fairoptima.security.CurrentUser;
 import com.fairoptima.service.ReservationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,6 +58,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional
     public ReservationResponse create(ReservationRequest request) {
+        CurrentUser.assertOwnsCompany(request.companyId());
         Booth booth = boothRepository.findById(request.boothId())
                 .orElseThrow(() -> new ResourceNotFoundException("Stant bulunamadı: " + request.boothId()));
         Company company = companyRepository.findById(request.companyId())
@@ -80,6 +82,8 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional
     public ReservationResponse update(Long id, ReservationRequest request) {
         Reservation r = findReservationOrThrow(id);
+        assertOwnsReservation(r);
+        CurrentUser.assertOwnsCompany(request.companyId());
         
         if (r.getStatus() != ReservationStatus.PENDING) {
             throw new BadRequestException("Sadece PENDING durumundaki rezervasyonlar güncellenebilir.");
@@ -106,6 +110,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional
     public ReservationResponse patch(Long id, ReservationPatchRequest request) {
         Reservation r = findReservationOrThrow(id);
+        assertOwnsReservation(r);
         
         if (r.getStatus() != ReservationStatus.PENDING) {
             throw new BadRequestException("Sadece PENDING durumundaki rezervasyonlar güncellenebilir.");
@@ -170,6 +175,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional
     public ReservationResponse cancel(Long id) {
         Reservation r = findReservationOrThrow(id);
+        assertOwnsReservation(r);
         ReservationStatus previous = r.getStatus();
         if (previous != ReservationStatus.PENDING && previous != ReservationStatus.APPROVED) {
             throw new BadRequestException("Only PENDING or APPROVED reservations can be cancelled.");
@@ -185,6 +191,12 @@ public class ReservationServiceImpl implements ReservationService {
             }
         }
         return mapToResponse(r);
+    }
+
+    private void assertOwnsReservation(Reservation r) {
+        if (r.getCompany() != null) {
+            CurrentUser.assertOwnsCompany(r.getCompany().getId());
+        }
     }
 
     private Reservation findReservationOrThrow(Long id) {
