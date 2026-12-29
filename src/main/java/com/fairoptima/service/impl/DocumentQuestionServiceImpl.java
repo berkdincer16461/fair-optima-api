@@ -35,8 +35,12 @@ public class DocumentQuestionServiceImpl implements DocumentQuestionService {
 
     /** Yetkisiz belge ile hiç olmayan bilgi aynı yanıtı alır: kısıtlı belgenin varlığı sezdirilmez. */
     static final String NOT_FOUND = "Bu sorunun yanıtını erişebildiğiniz belgelerde bulamadım.";
-    private static final int MIN_QUOTE_WORDS = 3;
+    private static final int MIN_WORDS = 3;
     private static final double MIN_QUOTE_OVERLAP = 0.75;
+    private static final double MIN_ANSWER_OVERLAP = 0.5;
+    private static final int STEM_LENGTH = 5;
+    private static final Pattern PROHIBITION = Pattern.compile("yasak|\\p{L}{2,}m[ae]z(?!\\p{L})", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern PERMISSION = Pattern.compile("\\p{L}+[ae]bilir", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern NUMBER = Pattern.compile("\\d+");
 
     private final KnowledgeIndex index;
@@ -71,7 +75,7 @@ public class DocumentQuestionServiceImpl implements DocumentQuestionService {
                 "context", chunks.stream().map(DocumentQuestionServiceImpl::asContext).collect(Collectors.joining("\n")),
                 "question", withoutTags(request.question()));
         ModelAnswer output = aiGateway.askWithThinking("belge-sorusu", systemPrompt, userPrompt, params, ModelAnswer.class,
-                schema -> allowOnly(schema, chunks.stream().map(RetrievedChunk::chunkId).toList()), maxOutputTokens);
+                schema -> allowOnly(schema, chunks), maxOutputTokens);
         return toValidatedResponse(output, chunks, request.question());
     }
 
@@ -89,24 +93,23 @@ public class DocumentQuestionServiceImpl implements DocumentQuestionService {
     }
 
     private static DocumentAnswerResponse toValidatedResponse(ModelAnswer output, List<RetrievedChunk> chunks, String question) {
-        if (!output.answerable()) {
+        if (!output.coveredByDocuments()) {
             return notFound();
         }
-        if (output.answer().isBlank()) {
-            throw AiException.invalidOutput("yanıt metni boş");
-        }
         Set<String> retrievedIds = chunks.stream().map(RetrievedChunk::chunkId).collect(Collectors.toSet());
-        if (output.sourceChunkIds().isEmpty() || !retrievedIds.containsAll(output.sourceChunkIds())) {
+        if (!retrievedIds.containsAll(output.sourceChunkIds())) {
             throw AiException.invalidOutput("yanıt, bulunan belgelere dayanmıyor");
         }
-        List<Evidence> evidence = findEvidence(output.quote(), chunks);
-        List<RetrievedChunk> sources = evidence.stream().map(Evidence::chunk).distinct().toList();
-        // Yanıttaki her sayı kaynaklarda veya soruda geçmeli; uydurulan süre ve tutarlar elenir
-        String known = sources.stream().map(RetrievedChunk::text).collect(Collectors.joining(" ")) + " " + question;
-        if (!numbers(known).containsAll(numbers(output.answer()))) {
-            throw AiException.invalidOutput("yanıtta belgelerde geçmeyen bir sayı var");
+        // Önce yanıtın kendisi belgeyle eşleştirilir; eşleşmezse modelin seçtiği alıntıya bakılır
+        List<Evidence> evidence = findEvidence(output.answer(), chunks, MIN_ANSWER_OVERLAP);
+        if (evidence.isEmpty()) {
+            evidence = findEvidence(String.join("\n", output.quotes()), chunks, MIN_QUOTE_OVERLAP);
         }
-        return new DocumentAnswerResponse(true, withQuote(output.answer(), evidence), sources.stream()
+        if (evidence.isEmpty()) {
+            throw AiException.invalidOutput("yanıtın belgelerde dayanağı yok");
+        }
+        List<RetrievedChunk> sources = evidence.stream().map(Evidence::chunk).distinct().toList();
+        return new DocumentAnswerResponse(true, withQuote(consistentSentences(output.answer(), evidence, question), evidence), sources.stream()
                 .map(c -> new DocumentAnswerResponse.Source(c.documentId(), c.chunkId(), c.title())).toList());
     }
 
@@ -118,30 +121,21 @@ public class DocumentQuestionServiceImpl implements DocumentQuestionService {
     private record Evidence(RetrievedChunk chunk, String sentence) {}
 
     /**
-     * Alıntının her cümlesi bulunan parçalardaki bir cümleyle eşleşmeli: model kanıt uyduramaz.
-     * Model cümleyi kısaltabildiği için kelimelerin en az dörtte üçünün aynı cümlede geçmesi yeterlidir.
-     * Kaynak ve gösterilen cümle modelin yazdığı değil, belgedeki asıl metindir.
+     * Metnin her cümlesi için bulunan parçalardaki en benzer belge cümlesi (yeterince benziyorsa).
+     * Kaynak ve gösterilen cümle modelin yazdığı değil, belgedeki asıl metindir: model kanıt uyduramaz.
      */
-    private static List<Evidence> findEvidence(String quote, List<RetrievedChunk> chunks) {
+    private static List<Evidence> findEvidence(String text, List<RetrievedChunk> chunks, double minOverlap) {
         List<Evidence> evidence = new ArrayList<>();
-        for (String sentence : sentences(quote)) {
+        for (String sentence : sentences(text)) {
             Set<String> words = words(sentence);
-            if (words.size() < MIN_QUOTE_WORDS || isHeading(words, chunks)) continue;
-            evidence.add(chunks.stream()
+            if (words.size() < MIN_WORDS || sentence.endsWith("?")) continue;
+            chunks.stream()
                     .flatMap(c -> sentences(c.text()).stream().map(s -> new Evidence(c, s)))
-                    .filter(e -> overlap(words, e.sentence()) >= MIN_QUOTE_OVERLAP)
+                    .filter(e -> overlap(words, e.sentence()) >= minOverlap)
                     .max(Comparator.comparingDouble(e -> overlap(words, e.sentence())))
-                    .orElseThrow(() -> AiException.invalidOutput("gösterilen alıntı belgelerde geçmiyor")));
+                    .ifPresent(evidence::add);
         }
-        if (evidence.isEmpty()) {
-            throw AiException.invalidOutput("yanıt için alıntı gösterilmedi");
-        }
-        return evidence;
-    }
-
-    /** Model bölüm başlığını da alıntılayabiliyor; başlık kanıt sayılmaz ama hata da değildir. */
-    private static boolean isHeading(Set<String> words, List<RetrievedChunk> chunks) {
-        return chunks.stream().anyMatch(c -> words(c.text().lines().findFirst().orElse("")).containsAll(words));
+        return evidence.stream().distinct().toList();
     }
 
     private static double overlap(Set<String> quoteWords, String sentence) {
@@ -149,10 +143,26 @@ public class DocumentQuestionServiceImpl implements DocumentQuestionService {
         return (double) quoteWords.stream().filter(known::contains).count() / quoteWords.size();
     }
 
-    /** Model ayrıntıda yanılsa bile kullanıcı belgedeki asıl ifadeyi görür. */
+    /**
+     * Modelin cümlelerinden kanıtla çelişenleri atar: kaynakta veya soruda geçmeyen sayı içerenler ve
+     * belge yasaklarken "yapabilirsiniz" diyenler. Soruyu tekrarlayan cümleler de atılır.
+     */
+    private static String consistentSentences(String answer, List<Evidence> evidence, String question) {
+        String quoted = evidence.stream().map(Evidence::sentence).collect(Collectors.joining(" "));
+        Set<String> knownNumbers = numbers(quoted + " " + question);
+        boolean forbidden = PROHIBITION.matcher(quoted).find();
+        return sentences(answer).stream()
+                .filter(s -> !s.endsWith("?"))
+                .filter(s -> knownNumbers.containsAll(numbers(s)))
+                .filter(s -> !forbidden || !PERMISSION.matcher(s).find())
+                .collect(Collectors.joining(" "));
+    }
+
+    /** Belgenin asıl cümlesi hep gösterilir. Modelden geçerli cümle kalmadıysa yanıt yalnızca odur. */
     private static String withQuote(String answer, List<Evidence> evidence) {
-        return answer.strip() + "\n\nBelgedeki ifade: \"" + evidence.stream().map(Evidence::sentence).distinct()
+        String quote = "Belgedeki ifade: \"" + evidence.stream().map(Evidence::sentence).distinct()
                 .collect(Collectors.joining(" ")) + "\"";
+        return answer.isBlank() ? quote : answer + "\n\n" + quote;
     }
 
     private static List<String> sentences(String text) {
@@ -161,13 +171,15 @@ public class DocumentQuestionServiceImpl implements DocumentQuestionService {
                 .toList();
     }
 
+    /** Kelimelerin ilk beş harfi: "iptal" ile "iptallerde", "tutar" ile "tutarın" gibi çekimler eşleşsin. */
     private static Set<String> words(String text) {
         return Arrays.stream(text.toLowerCase(Locale.forLanguageTag("tr")).split("[^\\p{L}\\p{N}]+"))
-                .filter(w -> !w.isEmpty()).collect(Collectors.toSet());
+                .filter(w -> !w.isEmpty())
+                .map(w -> w.length() > STEM_LENGTH ? w.substring(0, STEM_LENGTH) : w).collect(Collectors.toSet());
     }
 
     private static Set<String> numbers(String text) {
-        return NUMBER.matcher(text).results().map(MatchResult::group)
+        return NUMBER.matcher(text.replaceAll("(?<=\\d)\\.(?=\\d{3}(?!\\d))", "")).results().map(MatchResult::group)
                 .map(n -> n.replaceFirst("^0+(?=\\d)", "")).collect(Collectors.toSet());
     }
 
@@ -181,8 +193,13 @@ public class DocumentQuestionServiceImpl implements DocumentQuestionService {
     }
 
     @SuppressWarnings("unchecked")
-    private static void allowOnly(Map<String, Object> schema, List<String> chunkIds) {
+    private static void allowOnly(Map<String, Object> schema, List<RetrievedChunk> chunks) {
+        List<String> chunkIds = chunks.stream().map(RetrievedChunk::chunkId).toList();
+        // Alıntı serbest yazılmaz, belge cümleleri arasından seçilir: küçük model cümleyi değiştiremez
+        List<String> sentences = chunks.stream().flatMap(c -> sentences(c.text()).stream()).distinct().toList();
         var properties = (Map<String, Map<String, Object>>) schema.get("properties");
+        properties.get("quotes").put("items", Map.of("type", "string", "enum", sentences));
+        properties.get("quotes").put("maxItems", 3);
         properties.get("sourceChunkIds").put("items", Map.of("type", "string", "enum", chunkIds));
     }
 }

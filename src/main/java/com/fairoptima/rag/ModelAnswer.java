@@ -5,10 +5,11 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
-/** Modelin ham yanıtı. Sıra bilinçli: önce kanıt (birebir alıntı ve kaynağı), sonra karar, en son yanıt. */
+/** Modelin ham yanıtı. Sıra bilinçli: önce kanıt (belgeden seçilen cümleler ve kaynağı), sonra karar, en son yanıt.
+ * Alanın adı "answerable" değil: küçük model, yanıtı "hayır" olan sorularda onu false yapıyordu. */
 public record ModelAnswer(
-        @NotNull @Size(max = 800) String quote,
+        @NotNull @Size(max = 5) List<@NotNull String> quotes,
         @NotNull @Size(max = 10) List<@NotNull String> sourceChunkIds,
-        @NotNull Boolean answerable,
+        @NotNull Boolean coveredByDocuments,
         @NotNull @Size(max = 1200) String answer
 ) {}

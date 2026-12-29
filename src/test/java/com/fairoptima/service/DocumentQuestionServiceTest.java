@@ -44,7 +44,7 @@ class DocumentQuestionServiceTest {
 
     private void modelReturns(boolean answerable, String answer, String... sources) {
         when(gateway.askWithThinking(any(), any(), any(), any(), any(), any(), anyInt()))
-                .thenReturn(new ModelAnswer(quote, List.of(sources), answerable, answer));
+                .thenReturn(new ModelAnswer(List.of(quote), List.of(sources), answerable, answer));
     }
 
     @Test
@@ -56,29 +56,36 @@ class DocumentQuestionServiceTest {
     }
 
     @Test
-    void quotedHeading_isIgnored_butIsNotEvidence() {
-        quote = "Kurulum Kuralları > Stant yüksekliği\nYükseklik en fazla 3,5 metredir.";
-        modelReturns(true, "En fazla 3,5 metre.", "kurulum-02");
-        assertTrue(ask().answerable());
-        quote = "Kurulum Kuralları Stant yüksekliği";
-        modelReturns(true, "En fazla 3,5 metre.", "kurulum-02");
+    void evidence_isFoundByServer_evenIfModelPicksNone() {
+        quote = "";
+        modelReturns(true, "Yükseklik en fazla 3,5 metre olabilir.");
+        DocumentAnswerResponse response = ask();
+        assertTrue(response.answer().endsWith("Belgedeki ifade: \"Yükseklik en fazla 3,5 metredir.\""));
+        assertEquals("kurulum-02", response.sources().getFirst().chunkId());
+    }
+
+    @Test
+    void unknownSource_orNoSupportInDocuments_is502() {
+        modelReturns(true, "En fazla 3,5 metre.", "gizli-01");
+        assertThrows(AiException.class, this::ask);
+        quote = "";
+        modelReturns(true, "Stantlar mavi renge boyanmalıdır.", "kurulum-02");
+        assertThrows(AiException.class, this::ask);
+        quote = "Kurulum Kuralları Stant yüksekliği"; // başlık kanıt sayılmaz
+        modelReturns(true, "Stantlar mavi renge boyanmalıdır.", "kurulum-02");
         assertThrows(AiException.class, this::ask);
     }
 
     @Test
-    void missingOrUnknownSource_orInventedNumber_is502() {
-        modelReturns(true, "En fazla 3,5 metre.");
-        assertThrows(AiException.class, this::ask);
-        modelReturns(true, "En fazla 3,5 metre.", "gizli-01");
-        assertThrows(AiException.class, this::ask);
-        modelReturns(true, "En fazla 9 metre.", "kurulum-02");
-        assertThrows(AiException.class, this::ask);
-        quote = "";
-        modelReturns(true, "En fazla 3,5 metre.", "kurulum-02");
-        assertThrows(AiException.class, this::ask);
-        quote = "yükseklik sınırı yoktur";
-        modelReturns(true, "En fazla 3,5 metre.", "kurulum-02");
-        assertThrows(AiException.class, this::ask);
+    void sentencesContradictingEvidence_areDropped() {
+        modelReturns(true, "En fazla 9 metre. Yükseklik 3,5 metredir.", "kurulum-02");
+        assertTrue(ask().answer().startsWith("Yükseklik 3,5 metredir."));
+
+        when(index.search(any(), any())).thenReturn(List.of(
+                new RetrievedChunk("sss", "sss-01", "SSS", "Stantta yemek pişirmek yasaktır.", 0.8)));
+        quote = "Stantta yemek pişirmek yasaktır.";
+        modelReturns(true, "Stantta yemek pişirebilirsiniz.", "sss-01");
+        assertEquals("Belgedeki ifade: \"Stantta yemek pişirmek yasaktır.\"", ask().answer());
     }
 
     @Test

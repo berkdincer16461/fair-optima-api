@@ -1,303 +1,221 @@
-# FairOptima REST API
+# FairOptima
 
 **Kariyer Fuarı Stant ve Kaynak Optimizasyon Sistemi**
 
-Üniversite veya kurumların düzenlediği kariyer fuarlarında katılımcı şirketleri, stant alanlarını ve altyapı kaynaklarını merkezi bir arka yüz servisinde yöneten RESTful web servisidir. Sunucu Uygulama Geliştirme dersi dönem projesi olarak geliştirilmiştir.
+Kariyer fuarlarında şirketleri, salonları, stantları, rezervasyonları ve ek hizmetleri yöneten REST API. Şirketlere yerel bir yapay zekâ modeliyle stant tipi önerir ve fuar belgelerine dayanarak soru yanıtlar.
 
+YZMSEC319 Sunucu Uygulama Geliştirme, final projesi.
 **Takım:** Berk Dinçer (2407231068), Ayşegül Aslan (2407231041)
 
----
-
-## İçindekiler
-
-1. [Teknolojiler](#teknolojiler)
-2. [Mimari](#mimari)
-3. [Gerekli Yazılımlar](#gerekli-yazılımlar)
-4. [Veritabanı Kurulumu](#veritabanı-kurulumu)
-5. [Bağlantı Ayarları](#bağlantı-ayarları)
-6. [Uygulamayı Çalıştırma](#uygulamayı-çalıştırma)
-7. [Adresler](#adresler)
-8. [Örnek Kullanıcılar ve Roller](#örnek-kullanıcılar-ve-roller)
-9. [Yetki Matrisi](#yetki-matrisi)
-10. [API Uçları](#api-uçları)
-11. [Hata Modeli](#hata-modeli)
-12. [Postman Koleksiyonu](#postman-koleksiyonu)
-13. [Proje Yapısı](#proje-yapısı)
-14. [Modül Durumu](#modül-durumu)
-
----
-
-## Teknolojiler
-
-| Alan | Teknoloji |
+| Belge | İçerik |
 |---|---|
-| Dil / Çalışma ortamı | Java 21 |
-| Çatı | Spring Boot 4.1.2 |
-| Veri erişimi | JPA / Hibernate, `EntityManager` (Spring Data JPA **kesinlikle kullanılmaz**) |
-| Veritabanı | MySQL 8.x |
-| Güvenlik | Spring Security, HTTP Basic, veritabanı tabanlı kullanıcılar, Argon2id |
-| Dokümantasyon | springdoc-openapi 3.0.3 (Swagger UI) |
-| Yönetim uçları | Spring Boot Actuator |
-| Derleme | Maven (Maven Wrapper dahil) |
-
----
+| [ER diyagramı](docs/er-diyagrami.md) | Tablolar, anahtarlar, ilişki türleri, ara tablolar |
+| [İzin tablosu](docs/izin-tablosu.md) | İşlem, kayıt ve belge düzeyinde erişim |
+| [RAG değerlendirmesi](docs/rag-degerlendirme.md) | 12 soru, gerçek yanıtlar, yorumlar |
+| [Bilgi tabanı](src/main/resources/knowledge/) | RAG'in kullandığı 6 belge |
 
 ## Mimari
 
-İstekler şu akışı izler:
-
+```mermaid
+flowchart LR
+    I["İstemci (Postman, Swagger)"] -->|"1. POST /auth/login"| K["Kimlik servisi :8082"]
+    I -->|"2. Bearer token"| A["Ana API :8081"]
+    A -->|"açık anahtar (JWKS)"| K
+    K --> M[("MySQL")]
+    A --> M
+    A -->|"Spring AI"| O["Ollama :11434 (bilgisayarda)"]
 ```
-Controller  →  Service  →  Repository  →  MySQL
-```
 
-- **Controller:** `@RestController` ile işaretlenir, yalnızca HTTP istek/cevaplarını yönetir.
-- **Service:** Arayüz + `@Service` gerçekleştirimi (Impl). İş kuralları ve `@Transactional` sınırları burada belirlenir.
-- **Repository:** Arayüz + `@Repository` gerçekleştirimi (Impl). `EntityManager` ile `persist`, `find`, `merge`, `remove` ve parametreli JPQL sorguları yürütülür.
-- **Bağımlılıklar (DI):** Yalnızca constructor injection ile alınır.
-- **Hata yönetimi:** `@RestControllerAdvice` ile merkezi olarak yönetilir ve ortak `ErrorResponse` JSON modeliyle döner.
-- **Veri transferi:** İstek/cevap gövdeleri için DTO'lar ve Jakarta Bean Validation kullanılır.
+- **Kimlik servisi** (`identity-service/`): kullanıcı, parola (Argon2id), rol ve izinler. RS256 imzalı, 15 dakikalık JWT üretir.
+- **Ana API** (kök klasör): iş kuralları. Parolayı ve özel anahtarı görmez, token'ı açık anahtarla doğrular.
+- **Katmanlar:** Controller → Service → Repository (`EntityManager`, elle yazılmış). Spring Data JPA ve Spring Data REST kullanılmaz.
 
----
+## Ön koşullar ve sürümler
 
-## Gerekli Yazılımlar
-
-| Yazılım | Sürüm | Not |
+| Yazılım | Sürüm | Ne için |
 |---|---|---|
-| JDK | 21 (Eclipse Temurin önerilir) | `JAVA_HOME` ayarlı olmalı |
-| MySQL | 8.x | WAMP kullanılıyorsa bu projede varsayılan port **3308** |
-| Maven | Gerekmez | Projedeki `mvnw` / `mvnw.cmd` kullanılır |
-| Git | Güncel | Opsiyonel |
-| Postman | Güncel | Opsiyonel, test koleksiyonu için |
+| Docker Desktop | Denenen: Engine 29.10.2 | Sistemi çalıştırmak |
+| Ollama | Denenen: 0.40.26 | Yalnızca yapay zekâ işlevleri |
+| JDK 21 | Eclipse Temurin önerilir | Yalnızca Docker'sız çalıştırma ve testler |
+| Postman | Güncel | Koleksiyonu çalıştırmak |
 
-Sürüm kontrolü:
+Projede kullanılanlar: Java 21, Spring Boot 4.1.2, Spring AI 2.0.4, springdoc-openapi 3.0.3, MySQL 8.4, `qwen3:1.7b`, `qwen3-embedding:0.6b`.
 
-```powershell
-java -version
-.\mvnw -v
-```
+Boş disk: imajlar yaklaşık 1,7 GB, modeller 2 GB, derleme önbelleği birkaç GB yer tutar.
 
----
+## Çalıştırma
 
-## Veritabanı Kurulumu
-
-MySQL servisi çalışırken MySQL Workbench veya komut satırından boş bir veritabanı oluşturun:
-
-```sql
-CREATE DATABASE fairoptima_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
-
-Tablolar uygulama ilk açıldığında Hibernate tarafından otomatik oluşturulur (`ddl-auto=update`). Veriler uygulama yeniden başlatıldığında korunur. Roller ve örnek kullanıcılar yalnızca tablolar boşsa bir kez eklenir (`DataSeedService` üzerinden).
-
----
-
-## Bağlantı Ayarları
-
-Varsayılan değerler `src/main/resources/application.properties` içindedir ve WAMP standardına göredir (kullanıcı `root`, parola boş, port 3308). Farklı bir ortamda şu **ortam değişkenleriyle** ezilebilir:
-
-| Ortam değişkeni | Varsayılan | Açıklama |
-|---|---|---|
-| `DB_URL` | `jdbc:mysql://localhost:3308/fairoptima_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true` | JDBC adresi |
-| `DB_USERNAME` | `root` | Veritabanı kullanıcısı |
-| `DB_PASSWORD` | *(boş)* | Veritabanı parolası |
-
-Uygulama portu **8081**'dir (`server.port`).
-
-Özel uygulama özellikleri (`@Value` ile okunur):
-
-```properties
-app.fair.system-name=FairOptima Management Engine
-app.fair.version=1.0.0
-app.fair.default-currency=TRY
-```
-
----
-
-## Uygulamayı Çalıştırma
-
-**Windows (PowerShell):**
+### 1. Ayar dosyası
 
 ```powershell
-# MySQL parolası boş değilse:
-$env:DB_PASSWORD="parolaniz"
-
-# MySQL farklı bir portta çalışıyorsa:
-$env:DB_URL="jdbc:mysql://localhost:3306/fairoptima_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
-
-.\mvnw spring-boot:run
+copy .env.example .env
 ```
 
-**Linux / macOS:**
+`.env` içindeki üç MySQL parolasını değiştirin (yalnızca harf ve rakam). `.env` depoya girmez.
 
-```bash
-export DB_PASSWORD="parolaniz"
-./mvnw spring-boot:run
-```
+### 2. Modelleri indirme (yapay zekâ işlevleri için)
 
-Konsolda `Started FairOptimaApiApplication` satırı görününce uygulama hazırdır.
-
-Paketleyip çalıştırmak için:
+[Ollama](https://ollama.com)'yı kurup açın, sonra:
 
 ```powershell
-.\mvnw clean package
-java -jar target\fair-optima-api-0.0.1-SNAPSHOT.jar
+ollama pull qwen3:1.7b
+ollama pull qwen3-embedding:0.6b
 ```
 
-Birim testleri için (MySQL servisi çalışıyor olmalıdır):
+Ollama olmadan da sistem açılır ve bütün CRUD işlemleri çalışır; yalnızca `/api/ai` uçları 503 döner.
+
+### 3. Başlatma
 
 ```powershell
-.\mvnw test
+docker compose up --build
 ```
 
----
+MySQL, kimlik servisi ve ana API sırayla açılır. `docker compose ps` üçünü de `healthy` gösterince sistem hazırdır. Boş MySQL'de tablolar (`docker/mysql/init/`) ve örnek veriler kendiliğinden oluşur.
+
+### 4. Belge dizini
+
+RAG belgeleri ilk açılışta kendiliğinden dizinlenir ve `rag-index` hacmine kaydedilir. İçeriği değişmeyen belge yeniden işlenmez. Ollama o sırada kapalıysa dizin ilk soruda oluşturulur. Elle güncellemek için ADMIN ile `POST /api/ai/documents/index`.
+
+### Durdurma
+
+```powershell
+docker compose down       # veriler, imza anahtarı ve belge dizini korunur
+docker compose down -v    # hepsi SİLİNİR, sıfırdan başlanır
+```
+
+MySQL parolaları yalnızca ilk kurulumda işlenir. Sonradan değiştirirseniz `down -v` gerekir.
 
 ## Adresler
 
-Taban adres: `http://localhost:8081`
-
 | Amaç | Adres | Erişim |
 |---|---|---|
-| Swagger UI | `http://localhost:8081/swagger-ui/index.html` | Açık |
-| OpenAPI (JSON) | `http://localhost:8081/v3/api-docs` | Açık |
-| Actuator health | `http://localhost:8081/actuator/health` | Açık |
-| Actuator info | `http://localhost:8081/actuator/info` | Açık |
-| Actuator metrics | `http://localhost:8081/actuator/metrics` | Yalnızca `ADMIN` |
-| API | `http://localhost:8081/api/...` | Kimlik doğrulama gerekli |
+| Token alma | `POST http://localhost:8082/auth/login` | Açık |
+| Açık anahtarlar | `http://localhost:8082/auth/jwks` | Açık |
+| Ana API | `http://localhost:8081/api/...` | Bearer token |
+| Swagger UI | `http://localhost:8081/swagger-ui/index.html` | Açık (prod'da `SWAGGER_ENABLED=true` ise) |
+| Sağlık | `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness` (iki serviste) | Durum açık, ayrıntılar ana API'de ADMIN |
+| Bilgi | `/actuator/info` (iki serviste) | Açık |
+| Ölçümler | `http://localhost:8081/actuator/metrics` | ADMIN |
 
-Swagger UI'da korumalı uçları denemek için sağ üstteki **Authorize** düğmesine tıklayıp aşağıdaki kullanıcılardan biriyle giriş yapın.
+Portlar yalnızca bu bilgisayardan erişilebilir (`127.0.0.1`). MySQL dışarıya açılmaz.
 
----
+## Değerlendirme hesapları
 
-## Örnek Kullanıcılar ve Roller
+`APP_SEED_ENABLED=true` iken oluşturulur (`.env.example` içinde açıktır). Herkesçe bilinen deneme parolalarıdır, gerçek kullanımda kapatılmalıdır.
 
-Değerlendirmede kullanılabilecek kullanıcılar uygulama ilk açıldığında otomatik oluşturulur. Parolalar veritabanında **Argon2id** ile hash'lenmiş olarak saklanır.
+| Kullanıcı | Parola | Rol | Ne gösterir |
+|---|---|---|---|
+| `admin` | `admin123` | ADMIN | Tüm işlemler ve kayıtlar |
+| `staff` | `staff123` | STAFF | Katalog yazma, rezervasyon onayı, STAFF belgeleri |
+| `company` | `company123` | COMPANY | Yalnızca kendi kayıtları (Demo Teknoloji A.S.) |
+| `company2` | `company2123` | COMPANY | Aynı rol, başka sahip (Ornek Enerji A.S.) |
+| `reader` | `reader123` | READONLY | Yalnızca okuma, yapay zekâ yok |
+| `passive` | `passive123` | COMPANY | Pasif hesap, giriş 401 |
 
-| Kullanıcı adı | Parola | Rol | Durum | Yapabildikleri |
-|---|---|---|---|---|
-| `admin` | `admin123` | `ROLE_ADMIN` | Aktif | Okuma, ekleme/güncelleme, silme, tüm Actuator uçları |
-| `company` | `company123` | `ROLE_COMPANY` | Aktif | Okuma, ekleme/güncelleme (PATCH dahil). "Demo Teknoloji A.S." şirketine bağlıdır, yalnızca kendi şirketinin kayıtlarını değiştirebilir |
-| `reader` | `reader123` | `ROLE_READONLY` | Aktif | Yalnızca okuma (GET) |
-| `passive` | `passive123` | `ROLE_COMPANY` | **Pasif** | Giriş reddedilir (401) |
+## Token alma
 
----
+```powershell
+$r = Invoke-RestMethod -Method Post http://localhost:8082/auth/login -ContentType application/json -Body '{"username":"company","password":"company123"}'
+Invoke-RestMethod http://localhost:8081/api/me -Headers @{ Authorization = "Bearer $($r.accessToken)" }
+```
 
-## Yetki Matrisi
+**Swagger UI:** Yukarıdaki `$r.accessToken` değerini **Authorize** penceresine yapıştırın (başına `Bearer` yazmadan).
 
-Yetkilendirme HTTP metodu ve yol üzerinden uygulanır. Kimlik doğrulaması yoksa veya başarısızsa **401**, doğrulanmış ama yetkisiz kullanıcıya **403** döner.
+**Postman:** `FairOptima.postman_collection.json` dosyasını içe aktarın. Token'lar girişten koleksiyon değişkenlerine otomatik yazılır ve süresi dolunca yenilenir. 141 istek, 8 klasör: giriş, katalog, şirket ve profil, rezervasyon ve ek hizmet, stant önerisi, belge soruları, izleme, temizlik. Klasörleri sırayla çalıştırın; son klasör oluşturulan kayıtları siler. Dosyada gerçek token yoktur.
 
-| İşlem | `READONLY` | `COMPANY` | `ADMIN` |
-|---|:---:|:---:|:---:|
-| `GET /api/**` | ✅ | ✅ | ✅ |
-| `POST /api/**` | ❌ 403 | ✅ | ✅ |
-| `PUT /api/**` | ❌ 403 | ✅ | ✅ |
-| `PATCH /api/**` | ❌ 403 | ✅ | ✅ |
-| `DELETE /api/**` | ❌ 403 | ❌ 403 | ✅ |
-| `POST /api/reservations/{id}/approve`, `/reject` | ❌ 403 | ❌ 403 | ✅ |
-| `GET /actuator/metrics` | ❌ 403 | ❌ 403 | ✅ |
-| `GET /actuator/health`, `/actuator/info` | Açık | Açık | Açık |
-
-> **Şirket sahipliği:** `COMPANY` rolündeki kullanıcı bir şirkete bağlıdır (`users.company_id`). Yalnızca kendi şirketini güncelleyebilir (`PUT`/`PATCH /api/companies/{id}`) ve yalnızca kendi şirketi adına rezervasyon oluşturabilir, güncelleyebilir ve iptal edebilir. Başka bir şirketin kaydına yapılan istek **403** döner. `ADMIN` bu kısıttan muaftır. Bağlı şirketin kimliği `GET /api/me` ile görülür.
->
-> Bazı iş kuralları servis katmanında denetlenir ve ihlalde **400** döner: rezervasyonu olan şirket veya stant silinemez, salonu olan fuar silinemez, stantı olan salon veya stant tipi silinemez, aynı stant kodu veya stant tipi adı ikinci kez kullanılamaz, çakışan rezervasyon ile salon elektrik/ağ portu kapasitesi aşımı reddedilir.
-
----
-
-## API Uçları
-
-Uygulama temel olarak şu kaynakları sunar. Tüm uçların parametre, istek ve cevap (DTO) modelleri Swagger UI üzerinden incelenebilir.
+## API uçları
 
 | Yol | Açıklama |
 |---|---|
-| `/api/companies` | Şirket yönetimi (CRUD, `?sector=` ile sektöre göre filtreleme) |
-| `/api/fairs` | Fuar etkinlikleri yönetimi |
-| `/api/halls` | Fuarlara bağlı salonların yönetimi |
-| `/api/booth-types` | Stant tiplerinin yönetimi |
-| `/api/fairs/{fairId}/booths/available` | Fuardaki müsait stantlar |
-| `/api/booths` | Salonlardaki stantların yönetimi (durum yönetimi ve çakışma kontrolleri) |
-| `/api/reservations` | Şirketlerin stant rezervasyonları; onay/ret (`POST /{id}/approve`, `/{id}/reject`, yalnızca ADMIN) ve iptal (`POST /{id}/cancel`) |
-| `/api/pricing/quote` | Stant fiyat teklifi (`?basePrice=&days=&plan=standard\|early`). `@Primary` / `@Qualifier` ile seçilen iki fiyatlama gerçekleştirimi |
-| `/api/me` | Giriş yapan kullanıcının adı, rolleri ve bağlı olduğu şirket kimliği |
-| `/api/system/info` | Uygulama bilgisi (tembel `@Lazy` oluşturulan servisten gelir) |
+| `/api/fairs`, `/api/halls`, `/api/booth-types`, `/api/booths`, `/api/extra-services` | Katalog (CRUD, PATCH) |
+| `/api/fairs/{id}/booths/available` | Müsait stantlar |
+| `/api/companies`, `/api/companies/{id}/profile` | Şirket ve profili (OneToOne) |
+| `/api/reservations` | Rezervasyon; `/{id}/approve`, `/reject`, `/cancel` |
+| `/api/reservations/{id}/extra-services/{hizmetId}` | Ek hizmet bağlama ve çözme (ManyToMany, PUT ve DELETE) |
+| `/api/pricing/quote`, `/api/me`, `/api/system/info` | Fiyat teklifi, token sahibi, sistem bilgisi |
+| `POST /api/ai/booth-suggestions` | İhtiyaç metninden stant tipi önerisi |
+| `POST /api/ai/questions` | Belgelere dayalı, kaynaklı yanıt |
+| `POST /api/ai/documents/index` | Belge dizinini güncelleme (ADMIN) |
 
-Örnek istek gövdesi (`POST` / `PUT /api/companies`):
-
-```json
-{
-  "name": "Teknoloji A.S.",
-  "sector": "Yazilim",
-  "contactEmail": "info@teknoloji.com",
-  "website": "https://teknoloji.com",
-  "description": "Yazilim ve bulut cozumleri"
-}
-```
-
----
-
-## Hata Modeli
-
-Tüm hatalar ortak bir JSON modeliyle döner. HTTP durum kodu ile gövdedeki `status` her zaman tutarlıdır:
+Tüm hatalar aynı JSON modeliyle döner:
 
 ```json
 {
-  "status": 404,
-  "error": "Not Found",
-  "message": "Şirket bulunamadı: id=9999",
-  "timestamp": "2026-11-06T13:15:31.7808864"
+  "status": 400, "error": "Bad Request", "message": "Geçersiz istek: ...",
+  "timestamp": "2026-12-29T15:00:00", "fieldErrors": [ { "field": "contactEmail", "message": "..." } ]
 }
 ```
 
 | Kod | Ne zaman |
 |---|---|
-| 400 | Doğrulama hatası, bozuk JSON, geçersiz parametre tipi |
-| 401 | Kimlik bilgisi yok, yanlış parola, pasif kullanıcı |
-| 403 | Kimliği doğrulanmış kullanıcının yetkisi yok (rol yetersiz veya başka şirketin kaydı) |
-| 404 | Kayıt veya endpoint bulunamadı |
-| 405 | Adres için desteklenmeyen HTTP metodu (`Allow` başlığı döner) |
-| 415 | Desteklenmeyen içerik tipi (gövde `application/json` olmalı) |
-| 500 | Beklenmeyen sunucu hatası (ayrıntı sunucu günlüğüne yazılır) |
+| 400 / 405 / 415 | Doğrulama veya iş kuralı / yanlış metot / yanlış içerik tipi |
+| 401 / 403 | Token yok veya geçersiz / işlem izni yok |
+| 404 | Kayıt yok **veya başkasına ait** |
+| 429 / 502 / 504 | Yapay zekâ kotası / geçersiz model çıktısı / zaman aşımı |
+| 503 | Veritabanı, kimlik servisi veya model erişilemez |
 
----
+## Profiller
 
-## Postman Koleksiyonu
+Aynı paket, `SPRING_PROFILES_ACTIVE` ile derlenmeden geçiş yapar.
 
-`FairOptima.postman_collection.json` dosyasını Postman'de **Import** ile içe aktarın. Tek koleksiyon tüm modülleri kapsar (106 istek, 8 klasör).
+| Konu | `dev` (varsayılan) | `prod` (Compose varsayılanı) |
+|---|---|---|
+| Bağlantı bilgileri | Yerel varsayılanlar var | Zorunlu, eksikse uygulama açılmaz |
+| Hibernate | `update` | `validate`, şemayı SQL dosyaları kurar |
+| SQL logu | Açık | Kapalı |
+| Örnek veri, Swagger | Açık | Kapalı, değişkenle açılır |
 
-- **Base URL ve kimlik bilgileri koleksiyon değişkenleridir:** `baseUrl`, `adminUser`/`adminPass`, `companyUser`/`companyPass`, `readerUser`/`readerPass`, `passiveUser`/`passivePass`. Farklı bir adres veya parola kullanıyorsanız yalnızca bu değişkenleri güncelleyin.
-- **Boş bir veritabanıyla ve uygulama çalışırken**, **Collection Runner** ile 1'den 8'e sırayla çalıştırın. Bazı istekler öncekilerin ürettiği `id`'leri (`companyId`, `fairId`, `hallId`, `boothTypeId`, `boothId`, `reservationId`) değişkenler aracılığıyla kullanır.
-- Klasörler: 1) Company CRUD, 2) rol bazlı yetki, 3) Company hata senaryoları (400, 401, 403, 404), 4) Actuator, sistem ve fiyat teklifi, 5) fuar, salon, stant tipi ve stant (CRUD, PATCH, iş kuralları, silme kısıtları), 6) rezervasyon akışı (oluşturma, güncelleme, onay/ret/iptal, çakışma ve kapasite), 7) rezervasyon hata senaryoları, 8) temizlik (oluşturulan kayıtları siler, böylece koleksiyon tekrar çalıştırılabilir).
-- Her isteğin test betiği durum kodunu ve hata durumlarında `ErrorResponse` alanlarını (`status`, `error`, `message`, `timestamp`) doğrular.
+Kimlik ve yetki denetimleri iki profilde de aynıdır. Compose'da dev denemek için:
 
----
-
-## Proje Yapısı
-
-```
-src/main/java/com/fairoptima/
-├── config/        Uygulama yapılandırmaları, başlangıç verisi, OpenAPI tanımı
-├── controller/    REST uç noktaları
-├── dto/           İstek ve cevap modelleri (Jakarta Bean Validation ile)
-├── entity/        JPA varlıkları ve Enum'lar (BoothStatus, FairStatus vb.)
-├── exception/     Özel hata sınıfları, ErrorResponse, GlobalExceptionHandler
-├── repository/    Repository arayüzleri
-│   └── impl/      EntityManager kullanan veri erişim gerçekleştirimleri
-├── security/      SecurityFilterChain, UserDetailsService, 401/403 işleyicileri
-└── service/       Servis arayüzleri
-    └── impl/      İş mantığı ve transaction yönetimi gerçekleştirimleri
+```powershell
+$env:SPRING_PROFILES_ACTIVE="dev"; docker compose up -d
+Remove-Item Env:SPRING_PROFILES_ACTIVE; docker compose up -d   # prod'a dönüş
 ```
 
----
+**Docker'sız çalıştırma:** MySQL 8 gerekir (varsayılan: `localhost:3308`, `root`, boş parola; `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` ile değişir). İki ayrı terminalde:
 
-## Modül Durumu
+```powershell
+cd identity-service; .\mvnw spring-boot:run
+.\mvnw spring-boot:run
+```
 
-Projeye ait tüm gereksinimler ve veri modelleri (Fuar, Salon, Stant, Şirket, Rezervasyon) entegre edilmiştir. İlk tasarımda bahsi geçen Spring AI modülü proje kapsamından çıkarılmıştır.
+**Testler:** `.\mvnw test` (çalışan bir MySQL ister).
 
-| Modül | Durum |
+**Ortam değişkenleri:** Tam liste ve örnek değerler [.env.example](.env.example) içindedir.
+
+## Teknik kararlar
+
+**İlişkiler ve cascade.** Rezervasyon ile ek hizmet ManyToMany'dir ve cascade yoktur: rezervasyon silinince hizmet kalmalıdır. Şirket ile profil OneToOne'dır, `CascadeType.ALL` ve `orphanRemoval` kullanır: profil şirketsiz anlamsızdır. Fuar, salon ve stant arasında cascade yoktur; yanlışlıkla zincirleme silmek yerine 400 ile engellenir.
+
+**Veri yükleme.** Bütün ilişkiler `LAZY`. Listeler gereken ilişkileri `JOIN FETCH` ile tek sorguda alır, N+1 sorunu oluşmaz.
+
+**Güvenlik.** Parolanın kendisi değil Argon2id özeti saklanır. RS256 seçildi: ana API yalnızca doğrulayabilir, token üretemez. İzinler role değil kapsama (scope) bakar. Sahiplik kısıtı sorgunun içindedir; başkasının kaydı için 403 değil 404 döner, böylece kaydın varlığı sızmaz.
+
+**CORS.** Yalnızca `CORS_ALLOWED_ORIGINS` içindeki adreslere açıktır, `*` kullanılmaz.
+
+**CSRF.** Kapalıdır. CSRF, tarayıcının çerezi kendiliğinden göndermesine dayanır; burada token `Authorization` başlığında elle gönderilir ve oturum tutulmaz.
+
+**Model.** `qwen3:1.7b` 4 GB'lık ekran kartına sığar ve veriler bilgisayardan çıkmaz. Stant önerisinde düşünme adımı kapalıdır (3-4 saniye), belge sorularında tutarlılık için açıktır (5-10 saniye). Ollama ekran kartını doğrudan kullansın diye Compose dışında çalışır.
+
+**Arama ayarları.** Parça 500 karakter: her bölüm tek konu, çoğu bölünmeden sığar. Örtüşme 100 karakter: uzun bölüm bölününce bağlam kopmaz. topK 4. Benzerlik eşiği 0,54, 40 soruyla ölçülerek seçildi.
+
+**Vektör deposu.** 33 parça için `SimpleVectorStore` yeterlidir, ek sunucu gerektirmez.
+
+**Sürümler.** Spring AI 2.0.4 kullanılır; 2.1 sürümü Spring Boot 4.2 ister.
+
+**Readiness.** Veritabanı dahildir, model değildir. Veritabanı kapanınca readiness 503 olur ama liveness 200 kalır: süreç sağlamdır, yeniden başlatmak çözüm değildir. Model kapanınca ikisi de 200 kalır.
+
+## Riskler ve önlemler
+
+| Risk | Önlem |
 |---|---|
-| Şirketler (Company) CRUD | ✅ Tamamlandı |
-| Güvenlik: kullanıcılar, roller, HTTP Basic, Argon2id, 401/403 | ✅ Tamamlandı |
-| Ortak hata yönetimi ve doğrulama | ✅ Tamamlandı |
-| Actuator (health, info, korumalı metrics) | ✅ Tamamlandı |
-| Swagger / OpenAPI dokümantasyonu | ✅ Tamamlandı |
-| Fuar, Salon, Stant tipi ve Stant yönetimi | ✅ Tamamlandı |
-| Rezervasyon ve kaynak/çakışma kuralları | ✅ Tamamlandı |
-| Fiyat teklifi servisi (`@Primary` / `@Qualifier`) | ✅ Tamamlandı |
-| Postman test koleksiyonu | ✅ Tamamlandı |
+| Gizli bilginin depoya veya imaja girmesi | `.gitignore`, izin listeli `.dockerignore`, `.env.example` |
+| Özel anahtarın çalınması | İlk açılışta kimlik servisi üretir, yalnızca onun `identity-keys` hacminde durur. Yenilemek için hacim silinir; eski token'lar geçersiz olur |
+| Çalınan token | 15 dakikalık ömür, sıkı issuer, audience ve imza denetimi. Erken iptal desteklenmez |
+| Başkasının kaydına erişim | Sorgu içinde sahip kısıtı, 404 |
+| Modelin uydurması | Yapılandırılmış çıktı, alan ve iş kuralı denetimi, belgeden kanıt cümlesi. Model çıktısı hiçbir kaydı değiştirmez |
+| İstem enjeksiyonu | Yetki token'dan gelir, yasak parça modele hiç verilmez, talimat içeren satır dizine alınmaz |
+| Modelin yavaşlaması veya kapanması | Zaman aşımı, kullanıcı başına dakikada 10 çağrı, 503 ve 504. CRUD etkilenmez |
+| Hassas verinin loga yazılması | Yalnızca metot, yol, durum, süre ve izleme kimliği (`X-Request-Id`) yazılır |
+
+**Bilinen sınırlar:** Küçük model aynı soruya farklı yanıt verebilir ve bazen bildiği soruya "bulamadım" der. Kota sayacı bellektedir, tek uygulama kopyası varsayılır. Sistem yerel kullanım içindir: HTTPS yoktur, gerçek ortamda önüne eklenmelidir.
