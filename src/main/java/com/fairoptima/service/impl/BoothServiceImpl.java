@@ -1,5 +1,6 @@
 package com.fairoptima.service.impl;
 
+import com.fairoptima.dto.request.BoothPatchRequest;
 import com.fairoptima.dto.request.BoothRequest;
 import com.fairoptima.dto.response.BoothResponse;
 import com.fairoptima.entity.Booth;
@@ -16,9 +17,7 @@ import com.fairoptima.service.BoothService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -45,7 +44,7 @@ public class BoothServiceImpl implements BoothService {
     public BoothResponse create(BoothRequest request) {
         // boothCode unique kontrolu (ayni kod varsa 400)
         if (boothRepository.findByBoothCode(request.boothCode()).isPresent()) {
-            throw new BadRequestException("Bu stant kodu zaten kullanimda: " + request.boothCode());
+            throw BadRequestException.forField("boothCode", "Bu stant kodu zaten kullanimda: " + request.boothCode());
         }
 
         Hall hall = hallRepository.findById(request.hallId())
@@ -102,7 +101,7 @@ public class BoothServiceImpl implements BoothService {
         // Kod degisiyorsa baska stantta var mi kontrol et
         if (!existing.getBoothCode().equals(request.boothCode()) &&
                 boothRepository.findByBoothCode(request.boothCode()).isPresent()) {
-            throw new BadRequestException("Bu stant kodu zaten kullanimda: " + request.boothCode());
+            throw BadRequestException.forField("boothCode", "Bu stant kodu zaten kullanimda: " + request.boothCode());
         }
 
         Hall hall = hallRepository.findById(request.hallId())
@@ -116,8 +115,7 @@ public class BoothServiceImpl implements BoothService {
         existing.setBasePrice(request.basePrice());
         existing.setRequiredPowerKw(request.requiredPowerKw());
         existing.setNetworkPorts(request.networkPorts());
-        existing.setHall(hall);
-        existing.setBoothType(boothType);
+        moveTo(existing, hall, boothType);
 
         Booth updated = boothRepository.update(existing);
         return toResponse(updated);
@@ -125,46 +123,43 @@ public class BoothServiceImpl implements BoothService {
 
     @Override
     @Transactional
-    public BoothResponse patch(Long id, Map<String, Object> updates) {
+    public BoothResponse patch(Long id, BoothPatchRequest request) {
         Booth existing = boothRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Stant bulunamadi. ID: " + id));
 
-        try {
-        updates.forEach((key, value) -> {
-            if (value == null || "id".equalsIgnoreCase(key)) {
-                return; // ID degistirilemez, null alanlar atlanir
-            }
-            switch (key) {
-                case "boothCode" -> {
-                    String newCode = value.toString();
-                    if (!existing.getBoothCode().equals(newCode) && boothRepository.findByBoothCode(newCode).isPresent()) {
-                        throw new BadRequestException("Bu stant kodu zaten kullanimda: " + newCode);
-                    }
-                    existing.setBoothCode(newCode);
-                }
-                case "areaSquareMeters" -> existing.setAreaSquareMeters(Double.valueOf(value.toString()));
-                case "basePrice" -> existing.setBasePrice(new BigDecimal(value.toString()));
-                case "requiredPowerKw" -> existing.setRequiredPowerKw(Double.valueOf(value.toString()));
-                case "networkPorts" -> existing.setNetworkPorts(Integer.valueOf(value.toString()));
-                case "status" -> existing.setStatus(BoothStatus.valueOf(value.toString()));
-                case "hallId" -> {
-                    Hall hall = hallRepository.findById(Long.valueOf(value.toString()))
-                            .orElseThrow(() -> new ResourceNotFoundException("Salon bulunamadi: " + value));
-                    existing.setHall(hall);
-                }
-                case "boothTypeId" -> {
-                    BoothType type = boothTypeRepository.findById(Long.valueOf(value.toString()))
-                            .orElseThrow(() -> new ResourceNotFoundException("Stant tipi bulunamadi: " + value));
-                    existing.setBoothType(type);
-                }
-            }
-        });
-        } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Gecersiz alan degeri: " + e.getMessage());
+        // Önce bütün kontroller, sonra değişiklik: hata durumunda kayda hiç dokunulmaz
+        if (request.boothCode() != null && !existing.getBoothCode().equals(request.boothCode())
+                && boothRepository.findByBoothCode(request.boothCode()).isPresent()) {
+            throw BadRequestException.forField("boothCode", "Bu stant kodu zaten kullanimda: " + request.boothCode());
         }
+        Hall hall = request.hallId() == null ? existing.getHall()
+                : hallRepository.findById(request.hallId())
+                .orElseThrow(() -> new ResourceNotFoundException("Salon bulunamadi. ID: " + request.hallId()));
+        BoothType boothType = request.boothTypeId() == null ? existing.getBoothType()
+                : boothTypeRepository.findById(request.boothTypeId())
+                .orElseThrow(() -> new ResourceNotFoundException("Stant tipi bulunamadi. ID: " + request.boothTypeId()));
 
-        Booth updated = boothRepository.update(existing);
-        return toResponse(updated);
+        if (request.boothCode() != null) existing.setBoothCode(request.boothCode());
+        if (request.areaSquareMeters() != null) existing.setAreaSquareMeters(request.areaSquareMeters());
+        if (request.basePrice() != null) existing.setBasePrice(request.basePrice());
+        if (request.requiredPowerKw() != null) existing.setRequiredPowerKw(request.requiredPowerKw());
+        if (request.networkPorts() != null) existing.setNetworkPorts(request.networkPorts());
+        if (request.status() != null) existing.setStatus(request.status());
+        moveTo(existing, hall, boothType);
+
+        return toResponse(boothRepository.update(existing));
+    }
+
+    // Stantın salonu veya tipi değişirse eski ve yeni ebeveynin listeleri birlikte güncellenir
+    private void moveTo(Booth booth, Hall hall, BoothType boothType) {
+        if (booth.getHall() != hall) {
+            booth.getHall().removeBooth(booth);
+            hall.addBooth(booth);
+        }
+        if (booth.getBoothType() != boothType) {
+            booth.getBoothType().removeBooth(booth);
+            boothType.addBooth(booth);
+        }
     }
 
     @Override

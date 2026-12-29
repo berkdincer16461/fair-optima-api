@@ -32,7 +32,7 @@ public class HallRepositoryImpl implements HallRepository {
 
     @Override
     public List<Hall> findAll() {
-        return entityManager.createQuery("SELECT h FROM Hall h ORDER BY h.id", Hall.class).getResultList();
+        return entityManager.createQuery("SELECT h FROM Hall h JOIN FETCH h.fair ORDER BY h.id", Hall.class).getResultList();
     }
 
     @Override
@@ -48,7 +48,7 @@ public class HallRepositoryImpl implements HallRepository {
     @Override
     public List<Hall> findByFairId(Long fairId) {
         return entityManager.createQuery(
-                        "SELECT h FROM Hall h WHERE h.fair.id = :fairId ORDER BY h.id", Hall.class)
+                        "SELECT h FROM Hall h JOIN FETCH h.fair f WHERE f.id = :fairId ORDER BY h.id", Hall.class)
                 .setParameter("fairId", fairId)
                 .getResultList();
     }

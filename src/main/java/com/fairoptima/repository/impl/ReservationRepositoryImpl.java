@@ -32,9 +32,21 @@ public class ReservationRepositoryImpl implements ReservationRepository {
         return Optional.ofNullable(entityManager.find(Reservation.class, id));
     }
 
+    // Detay: ek hizmetler de tek sorguda gelir. LEFT JOIN, hizmeti olmayan rezervasyonu da döndürür.
+    @Override
+    public Optional<Reservation> findDetailById(Long id) {
+        return entityManager.createQuery(
+                        "SELECT r FROM Reservation r JOIN FETCH r.booth JOIN FETCH r.company " +
+                        "LEFT JOIN FETCH r.extraServices WHERE r.id = :id", Reservation.class)
+                .setParameter("id", id)
+                .getResultStream()
+                .findFirst();
+    }
+
+    // Liste: yanıtta kullanılan stant ve şirket yüklenir (N+1 olmaz), ek hizmetler yüklenmez.
     @Override
     public List<Reservation> findAll() {
-        return entityManager.createQuery("SELECT r FROM Reservation r ORDER BY r.createdAt DESC", Reservation.class)
+        return entityManager.createQuery("SELECT r FROM Reservation r JOIN FETCH r.booth JOIN FETCH r.company ORDER BY r.createdAt DESC, r.id DESC", Reservation.class)
                 .getResultList();
     }
 

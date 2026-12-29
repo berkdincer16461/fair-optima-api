@@ -62,5 +62,15 @@ public class Fair {
     public FairStatus getStatus() { return status; }
     public void setStatus(FairStatus status) { this.status = status; }
     public List<Hall> getHalls() { return halls; }
-    public void setHalls(List<Hall> halls) { this.halls = halls; }
+
+    /** İki tarafı birlikte günceller; yabancı anahtarı Hall.fair yönetir. */
+    public void addHall(Hall hall) {
+        halls.add(hall);
+        hall.setFair(this);
+    }
+
+    public void removeHall(Hall hall) {
+        halls.remove(hall);
+        hall.setFair(null);
+    }
 }

@@ -3,6 +3,9 @@ package com.fairoptima.controller;
 import com.fairoptima.dto.CompanyPatchRequest;
 import com.fairoptima.dto.CompanyRequest;
 import com.fairoptima.dto.CompanyResponse;
+import com.fairoptima.dto.request.CompanyProfilePatchRequest;
+import com.fairoptima.dto.request.CompanyProfileRequest;
+import com.fairoptima.dto.response.CompanyProfileResponse;
 import com.fairoptima.exception.ErrorResponse;
 import com.fairoptima.service.CompanyService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -119,6 +122,31 @@ public class CompanyController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         companyService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Şirket profilini getir (OneToOne)", description = "COMPANY yalnızca kendi şirketinin profilini görür")
+    @GetMapping("/{id}/profile")
+    public CompanyProfileResponse getProfile(@PathVariable Long id) {
+        return companyService.getProfile(id);
+    }
+
+    @Operation(summary = "Şirket profilini oluştur veya tamamen güncelle (PUT)")
+    @PutMapping("/{id}/profile")
+    public CompanyProfileResponse saveProfile(@PathVariable Long id, @Valid @RequestBody CompanyProfileRequest request) {
+        return companyService.saveProfile(id, request);
+    }
+
+    @Operation(summary = "Şirket profilini kısmen güncelle (PATCH)")
+    @PatchMapping("/{id}/profile")
+    public CompanyProfileResponse patchProfile(@PathVariable Long id, @Valid @RequestBody CompanyProfilePatchRequest request) {
+        return companyService.patchProfile(id, request);
+    }
+
+    @Operation(summary = "Şirket profilini sil", description = "Şirket kalır, profil orphanRemoval ile silinir")
+    @DeleteMapping("/{id}/profile")
+    public ResponseEntity<Void> deleteProfile(@PathVariable Long id) {
+        companyService.deleteProfile(id);
         return ResponseEntity.noContent().build();
     }
 }

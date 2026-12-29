@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Proje ###
+# Ders belgesi ve gizli bilgiler depoya girmez
+/*.pdf
+.env
+*.pem
+*.key

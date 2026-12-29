@@ -84,7 +84,7 @@ public class BoothTypeServiceImpl implements BoothTypeService {
     private void checkNameUnique(String name, Long selfId) {
         boothTypeRepository.findByName(name).ifPresent(existing -> {
             if (selfId == null || !existing.getId().equals(selfId)) {
-                throw new BadRequestException("Bu stant tipi adi zaten kullanimda: " + name);
+                throw BadRequestException.forField("name", "Bu stant tipi adi zaten kullanimda: " + name);
             }
         });
     }

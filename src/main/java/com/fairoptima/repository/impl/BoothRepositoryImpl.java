@@ -33,7 +33,7 @@ public class BoothRepositoryImpl implements BoothRepository {
 
     @Override
     public List<Booth> findAll() {
-        return entityManager.createQuery("SELECT b FROM Booth b ORDER BY b.id", Booth.class)
+        return entityManager.createQuery("SELECT b FROM Booth b JOIN FETCH b.hall JOIN FETCH b.boothType ORDER BY b.id", Booth.class)
                 .getResultList();
     }
 
@@ -50,7 +50,7 @@ public class BoothRepositoryImpl implements BoothRepository {
     @Override
     public List<Booth> findAvailableBoothsByFairId(Long fairId) {
         return entityManager.createQuery(
-                        "SELECT b FROM Booth b WHERE b.hall.fair.id = :fairId AND b.status = :status ORDER BY b.boothCode",
+                        "SELECT b FROM Booth b JOIN FETCH b.hall h JOIN FETCH b.boothType WHERE h.fair.id = :fairId AND b.status = :status ORDER BY b.boothCode",
                         Booth.class)
                 .setParameter("fairId", fairId)
                 .setParameter("status", BoothStatus.AVAILABLE)

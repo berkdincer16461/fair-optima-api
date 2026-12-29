@@ -1,14 +1,27 @@
 package com.fairoptima.dto.request;
 
 import com.fairoptima.entity.enums.FairStatus;
+import com.fairoptima.validation.DateRange;
+import com.fairoptima.validation.NotBlankIfPresent;
+import com.fairoptima.validation.RejectExplicitNulls;
+import com.fairoptima.validation.ValidDateRange;
 import jakarta.validation.constraints.Size;
+
 import java.time.LocalDate;
 
+@ValidDateRange
+@RejectExplicitNulls
 public record FairPatchRequest(
-        @Size(min = 1, max = 150) String name,
-        @Size(max = 200) String theme,
+        @NotBlankIfPresent(message = "Fuar adı boş olamaz")
+        @Size(max = 150, message = "Fuar adı en fazla 150 karakter olabilir") String name,
+
+        @Size(max = 200, message = "Tema en fazla 200 karakter olabilir") String theme,
+
         LocalDate startDate,
         LocalDate endDate,
-        @Size(min = 1, max = 200) String location,
+
+        @NotBlankIfPresent(message = "Konum boş olamaz")
+        @Size(max = 200, message = "Konum en fazla 200 karakter olabilir") String location,
+
         FairStatus status
-) {}
+) implements DateRange {}

@@ -63,7 +63,7 @@ public class HallServiceImpl implements HallService {
         if (request.areaSquareMeters() != null) hall.setAreaSquareMeters(request.areaSquareMeters());
         if (request.maxPowerKw() != null) hall.setMaxPowerKw(request.maxPowerKw());
         if (request.maxNetworkPorts() != null) hall.setMaxNetworkPorts(request.maxNetworkPorts());
-        if (request.fairId() != null) hall.setFair(findFairOrThrow(request.fairId()));
+        if (request.fairId() != null) moveTo(hall, findFairOrThrow(request.fairId()));
         return toResponse(hallRepository.update(hall));
     }
 
@@ -92,7 +92,18 @@ public class HallServiceImpl implements HallService {
         hall.setAreaSquareMeters(r.areaSquareMeters());
         hall.setMaxPowerKw(r.maxPowerKw());
         hall.setMaxNetworkPorts(r.maxNetworkPorts());
-        hall.setFair(findFairOrThrow(r.fairId()));
+        moveTo(hall, findFairOrThrow(r.fairId()));
+    }
+
+    // Salonun fuarı değişirse iki fuarın salon listesi de güncellenir
+    private void moveTo(Hall hall, Fair fair) {
+        if (hall.getFair() == fair) {
+            return;
+        }
+        if (hall.getFair() != null) {
+            hall.getFair().removeHall(hall);
+        }
+        fair.addHall(hall);
     }
 
     private HallResponse toResponse(Hall h) {

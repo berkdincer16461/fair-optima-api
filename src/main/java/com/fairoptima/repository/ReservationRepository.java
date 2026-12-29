@@ -9,6 +9,7 @@ import java.util.Optional;
 public interface ReservationRepository {
     Reservation save(Reservation reservation);
     Optional<Reservation> findById(Long id);
+    Optional<Reservation> findDetailById(Long id);
     List<Reservation> findAll();
     Reservation update(Reservation reservation);
     void delete(Reservation reservation);

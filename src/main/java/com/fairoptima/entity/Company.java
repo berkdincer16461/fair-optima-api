@@ -30,6 +30,12 @@ public class Company {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    // Sahip taraf Company'dir, bu yüzden LAZY gerçekten çalışır (şirket listesi profilleri yüklemez).
+    // Profil şirketsiz anlamsızdır: şirket silinince (cascade) veya ilişki koparılınca (orphanRemoval) silinir.
+    @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @JoinColumn(name = "profile_id", unique = true)
+    private CompanyProfile profile;
+
     public Company() {}
 
     @PrePersist
@@ -49,4 +55,7 @@ public class Company {
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+
+    public CompanyProfile getProfile() { return profile; }
+    public void setProfile(CompanyProfile profile) { this.profile = profile; }
 }

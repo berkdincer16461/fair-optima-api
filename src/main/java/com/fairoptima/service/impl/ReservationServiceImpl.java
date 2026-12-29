@@ -1,10 +1,13 @@
 package com.fairoptima.service.impl;
 
+import com.fairoptima.dto.ReservationDetailResponse;
 import com.fairoptima.dto.ReservationPatchRequest;
 import com.fairoptima.dto.ReservationRequest;
 import com.fairoptima.dto.ReservationResponse;
+import com.fairoptima.dto.response.ExtraServiceResponse;
 import com.fairoptima.entity.Booth;
 import com.fairoptima.entity.Company;
+import com.fairoptima.entity.ExtraService;
 import com.fairoptima.entity.Fair;
 import com.fairoptima.entity.Hall;
 import com.fairoptima.entity.Reservation;
@@ -15,13 +18,17 @@ import com.fairoptima.exception.BadRequestException;
 import com.fairoptima.exception.ResourceNotFoundException;
 import com.fairoptima.repository.BoothRepository;
 import com.fairoptima.repository.CompanyRepository;
+import com.fairoptima.repository.ExtraServiceRepository;
 import com.fairoptima.repository.ReservationRepository;
 import com.fairoptima.security.CurrentUser;
 import com.fairoptima.service.ReservationService;
+import com.fairoptima.validation.DateRangeValidator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -31,13 +38,16 @@ public class ReservationServiceImpl implements ReservationService {
     private final ReservationRepository reservationRepository;
     private final BoothRepository boothRepository;
     private final CompanyRepository companyRepository;
+    private final ExtraServiceRepository extraServiceRepository;
 
     public ReservationServiceImpl(ReservationRepository reservationRepository,
                                   BoothRepository boothRepository,
-                                  CompanyRepository companyRepository) {
+                                  CompanyRepository companyRepository,
+                                  ExtraServiceRepository extraServiceRepository) {
         this.reservationRepository = reservationRepository;
         this.boothRepository = boothRepository;
         this.companyRepository = companyRepository;
+        this.extraServiceRepository = extraServiceRepository;
     }
 
     @Override
@@ -50,9 +60,8 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public ReservationResponse getById(Long id) {
-        Reservation r = findReservationOrThrow(id);
-        return mapToResponse(r);
+    public ReservationDetailResponse getById(Long id) {
+        return mapToDetail(findDetailOrThrow(id));
     }
 
     @Override
@@ -193,6 +202,63 @@ public class ReservationServiceImpl implements ReservationService {
         return mapToResponse(r);
     }
 
+    // Aynı hizmeti iki kez eklemek sonucu değiştirmez (Set), bu yüzden uç nokta PUT'tur.
+    @Override
+    @Transactional
+    public ReservationDetailResponse addExtraService(Long id, Long extraServiceId) {
+        Reservation r = findEditableDetail(id);
+        ExtraService service = extraServiceRepository.findById(extraServiceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ek hizmet", extraServiceId));
+        if (!service.isActive()) {
+            throw new BadRequestException("Pasif ek hizmet rezervasyona eklenemez.");
+        }
+        r.addExtraService(service);
+        return mapToDetail(reservationRepository.update(r));
+    }
+
+    // Yalnızca ara tablo satırı silinir; hizmet katalogda ve diğer rezervasyonlarda kalır.
+    @Override
+    @Transactional
+    public ReservationDetailResponse removeExtraService(Long id, Long extraServiceId) {
+        Reservation r = findEditableDetail(id);
+        ExtraService service = r.getExtraServices().stream()
+                .filter(s -> s.getId().equals(extraServiceId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Rezervasyona bağlı ek hizmet", extraServiceId));
+        r.removeExtraService(service);
+        return mapToDetail(reservationRepository.update(r));
+    }
+
+    private Reservation findEditableDetail(Long id) {
+        Reservation r = findDetailOrThrow(id);
+        assertOwnsReservation(r);
+        if (r.getStatus() != ReservationStatus.PENDING) {
+            throw new BadRequestException("Sadece PENDING durumundaki rezervasyonların ek hizmetleri değiştirilebilir.");
+        }
+        return r;
+    }
+
+    private Reservation findDetailOrThrow(Long id) {
+        return reservationRepository.findDetailById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Rezervasyon bulunamadı: " + id));
+    }
+
+    private ReservationDetailResponse mapToDetail(Reservation r) {
+        List<ExtraServiceResponse> services = r.getExtraServices().stream()
+                .sorted(Comparator.comparing(ExtraService::getId))
+                .map(ExtraServiceCatalogServiceImpl::toResponse)
+                .toList();
+        BigDecimal dailyTotal = services.stream()
+                .map(ExtraServiceResponse::dailyPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new ReservationDetailResponse(
+                r.getId(), r.getBooth().getId(), r.getBooth().getBoothCode(),
+                r.getCompany().getId(), r.getCompany().getName(),
+                r.getStartDate(), r.getEndDate(), r.getStatus(),
+                r.getRequestedPowerKw(), r.getRequestedNetworkPorts(), r.getCreatedAt(),
+                services, dailyTotal);
+    }
+
     private void assertOwnsReservation(Reservation r) {
         if (r.getCompany() != null) {
             CurrentUser.assertOwnsCompany(r.getCompany().getId());
@@ -205,8 +271,8 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     private void validateBusinessRules(Booth booth, LocalDate start, LocalDate end, Double powerKw, Integer networkPorts, Long excludeId) {
-        if (end.isBefore(start)) {
-            throw new BadRequestException("Bitiş tarihi başlangıç tarihinden önce olamaz.");
+        if (!DateRangeValidator.isOrdered(start, end)) {
+            throw BadRequestException.forField("endDate", "Bitiş tarihi başlangıç tarihinden önce olamaz");
         }
         if (booth.getStatus() == BoothStatus.OUT_OF_SERVICE) {
             throw new BadRequestException("Stant kullanım dışı (OUT_OF_SERVICE).");

@@ -54,5 +54,15 @@ public class Hall {
     public Fair getFair() { return fair; }
     public void setFair(Fair fair) { this.fair = fair; }
     public List<Booth> getBooths() { return booths; }
-    public void setBooths(List<Booth> booths) { this.booths = booths; }
+
+    /** İki tarafı birlikte günceller; yabancı anahtarı Booth.hall yönetir. */
+    public void addBooth(Booth booth) {
+        booths.add(booth);
+        booth.setHall(this);
+    }
+
+    public void removeBooth(Booth booth) {
+        booths.remove(booth);
+        booth.setHall(null);
+    }
 }

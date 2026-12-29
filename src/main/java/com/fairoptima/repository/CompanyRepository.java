@@ -11,4 +11,5 @@ public interface CompanyRepository {
     Company update(Company company);
     void delete(Company company);
     List<Company> findBySector(String sector);
+    Optional<Company> findByTaxNumber(String taxNumber);
 }

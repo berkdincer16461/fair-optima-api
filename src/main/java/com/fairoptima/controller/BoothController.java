@@ -1,5 +1,6 @@
 package com.fairoptima.controller;
 
+import com.fairoptima.dto.request.BoothPatchRequest;
 import com.fairoptima.dto.request.BoothRequest;
 import com.fairoptima.dto.response.BoothResponse;
 import com.fairoptima.service.BoothService;
@@ -11,7 +12,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/booths")
@@ -50,8 +50,8 @@ public class BoothController {
 
     @PatchMapping("/{id}")
     @Operation(summary = "Stant bilgilerini kismi guncelle (PATCH)")
-    public ResponseEntity<BoothResponse> patch(@PathVariable Long id, @RequestBody Map<String, Object> updates) {
-        return ResponseEntity.ok(boothService.patch(id, updates));
+    public ResponseEntity<BoothResponse> patch(@PathVariable Long id, @Valid @RequestBody BoothPatchRequest request) {
+        return ResponseEntity.ok(boothService.patch(id, request));
     }
 
     @DeleteMapping("/{id}")

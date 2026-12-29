@@ -54,4 +54,12 @@ public class CompanyRepositoryImpl implements CompanyRepository {
                 .setParameter("sector", sector)
                 .getResultList();
     }
+
+    @Override
+    public Optional<Company> findByTaxNumber(String taxNumber) {
+        return em.createQuery("SELECT c FROM Company c JOIN FETCH c.profile p WHERE p.taxNumber = :taxNumber", Company.class)
+                .setParameter("taxNumber", taxNumber)
+                .getResultStream()
+                .findFirst();
+    }
 }

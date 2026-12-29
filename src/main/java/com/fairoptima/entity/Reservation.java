@@ -4,6 +4,9 @@ import com.fairoptima.entity.enums.ReservationStatus;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "reservations")
@@ -40,6 +43,14 @@ public class Reservation {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    // Sahip taraf: ara tablo satırlarını bu koleksiyon yönetir. Cascade yok, hizmetler katalogda kalır.
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "reservation_extra_services",
+            joinColumns = @JoinColumn(name = "reservation_id"),
+            inverseJoinColumns = @JoinColumn(name = "extra_service_id"))
+    private Set<ExtraService> extraServices = new HashSet<>();
 
     public Reservation() {
         this.createdAt = LocalDateTime.now();
@@ -107,5 +118,20 @@ public class Reservation {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    /** Salt okunur görünüm; değişiklik için add/removeExtraService kullanılır. */
+    public Set<ExtraService> getExtraServices() {
+        return Collections.unmodifiableSet(extraServices);
+    }
+
+    public void addExtraService(ExtraService extraService) {
+        extraServices.add(extraService);
+        extraService.linkReservation(this);
+    }
+
+    public void removeExtraService(ExtraService extraService) {
+        extraServices.remove(extraService);
+        extraService.unlinkReservation(this);
     }
 }

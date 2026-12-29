@@ -48,5 +48,15 @@ public class BoothType {
     public Integer getDefaultNetworkPorts() { return defaultNetworkPorts; }
     public void setDefaultNetworkPorts(Integer defaultNetworkPorts) { this.defaultNetworkPorts = defaultNetworkPorts; }
     public List<Booth> getBooths() { return booths; }
-    public void setBooths(List<Booth> booths) { this.booths = booths; }
+
+    /** İki tarafı birlikte günceller; yabancı anahtarı Booth.boothType yönetir. */
+    public void addBooth(Booth booth) {
+        booths.add(booth);
+        booth.setBoothType(this);
+    }
+
+    public void removeBooth(Booth booth) {
+        booths.remove(booth);
+        booth.setBoothType(null);
+    }
 }

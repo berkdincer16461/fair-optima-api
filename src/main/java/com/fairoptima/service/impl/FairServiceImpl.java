@@ -10,6 +10,7 @@ import com.fairoptima.exception.ResourceNotFoundException;
 import com.fairoptima.repository.FairRepository;
 import com.fairoptima.repository.HallRepository;
 import com.fairoptima.service.FairService;
+import com.fairoptima.validation.DateRangeValidator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,13 +67,16 @@ public class FairServiceImpl implements FairService {
     @Transactional
     public FairResponse patch(Long id, FairPatchRequest request) {
         Fair fair = findOrThrow(id);
+        // Kural iki alana bağlı: gönderilen tarih, kayıttaki diğer tarihle birlikte denetlenir
+        validateDates(request.startDate() != null ? request.startDate() : fair.getStartDate(),
+                request.endDate() != null ? request.endDate() : fair.getEndDate());
+
         if (request.name() != null) fair.setName(request.name());
         if (request.theme() != null) fair.setTheme(request.theme());
         if (request.startDate() != null) fair.setStartDate(request.startDate());
         if (request.endDate() != null) fair.setEndDate(request.endDate());
         if (request.location() != null) fair.setLocation(request.location());
         if (request.status() != null) fair.setStatus(request.status());
-        validateDates(fair.getStartDate(), fair.getEndDate());
         return toResponse(fairRepository.update(fair));
     }
 
@@ -92,8 +96,8 @@ public class FairServiceImpl implements FairService {
     }
 
     private void validateDates(LocalDate start, LocalDate end) {
-        if (end.isBefore(start)) {
-            throw new BadRequestException("Bitis tarihi baslangic tarihinden once olamaz");
+        if (!DateRangeValidator.isOrdered(start, end)) {
+            throw BadRequestException.forField("endDate", "Bitiş tarihi başlangıç tarihinden önce olamaz");
         }
     }
 

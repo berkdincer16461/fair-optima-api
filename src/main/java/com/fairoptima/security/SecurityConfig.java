@@ -46,6 +46,10 @@ public class SecurityConfig {
 
                 // 3. RBAC Yetki Matrisi (HTTP Metot Bazlı)
                 .requestMatchers(HttpMethod.POST, "/api/reservations/*/approve", "/api/reservations/*/reject").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/extra-services/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/extra-services/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/api/extra-services/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/reservations/*/extra-services/*", "/api/companies/*/profile").hasAnyRole("COMPANY", "ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("READONLY", "COMPANY", "ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/**").hasAnyRole("COMPANY", "ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/**").hasAnyRole("COMPANY", "ADMIN")

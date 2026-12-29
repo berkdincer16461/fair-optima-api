@@ -10,7 +10,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import tools.jackson.databind.DatabindException;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice(basePackages = "com.fairoptima.controller")
@@ -25,19 +28,31 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException ex) {
-        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
+        return badRequest(ex.getMessage(), ex.getFieldErrors());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
-        String message = ex.getBindingResult().getFieldErrors().stream()
-                .map(e -> e.getField() + ": " + e.getDefaultMessage())
+        List<FieldErrorDetail> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
+                .map(e -> new FieldErrorDetail(e.getField(), e.getDefaultMessage()))
+                .sorted(Comparator.comparing(FieldErrorDetail::field).thenComparing(FieldErrorDetail::message))
+                .toList();
+        String message = fieldErrors.stream()
+                .map(e -> e.field() + ": " + e.message())
                 .collect(Collectors.joining("; "));
-        return build(HttpStatus.BAD_REQUEST, "Geçersiz istek: " + message);
+        return badRequest("Geçersiz istek: " + message, fieldErrors);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex) {
+        // JSON düzgün ama bir alanın türü yanlışsa (ör. sayı yerine "abc") hangi alan olduğunu bildir
+        if (ex.getCause() instanceof DatabindException cause && !cause.getPath().isEmpty()) {
+            String field = cause.getPath().stream()
+                    .map(ref -> ref.getPropertyName() != null ? ref.getPropertyName() : "[" + ref.getIndex() + "]")
+                    .collect(Collectors.joining("."));
+            return badRequest("Geçersiz alan değeri: " + field,
+                    List.of(new FieldErrorDetail(field, "Değerin türü veya biçimi geçersiz")));
+        }
         return build(HttpStatus.BAD_REQUEST, "İstek gövdesi okunamadı veya geçersiz JSON");
     }
 
@@ -60,6 +75,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleGeneric(Exception ex) {
         log.error("Beklenmeyen hata: ", ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Beklenmeyen bir hata oluştu");
+    }
+
+    private ResponseEntity<ErrorResponse> badRequest(String message, List<FieldErrorDetail> fieldErrors) {
+        return ResponseEntity.badRequest().body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(), message, fieldErrors));
     }
 
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String message) {

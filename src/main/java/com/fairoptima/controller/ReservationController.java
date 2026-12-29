@@ -1,5 +1,6 @@
 package com.fairoptima.controller;
 
+import com.fairoptima.dto.ReservationDetailResponse;
 import com.fairoptima.dto.ReservationPatchRequest;
 import com.fairoptima.dto.ReservationRequest;
 import com.fairoptima.dto.ReservationResponse;
@@ -32,7 +33,7 @@ public class ReservationController {
 
     @GetMapping("/{id}")
     @Operation(summary = "ID ile rezervasyon getir")
-    public ResponseEntity<ReservationResponse> getById(@PathVariable Long id) {
+    public ResponseEntity<ReservationDetailResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(reservationService.getById(id));
     }
 
@@ -77,5 +78,17 @@ public class ReservationController {
     @Operation(summary = "Rezervasyonu iptal et ve stantı boşa çıkar")
     public ResponseEntity<ReservationResponse> cancel(@PathVariable Long id) {
         return ResponseEntity.ok(reservationService.cancel(id));
+    }
+
+    @PutMapping("/{id}/extra-services/{extraServiceId}")
+    @Operation(summary = "Rezervasyona ek hizmet bağla (ManyToMany - Sadece PENDING durumunda)")
+    public ReservationDetailResponse addExtraService(@PathVariable Long id, @PathVariable Long extraServiceId) {
+        return reservationService.addExtraService(id, extraServiceId);
+    }
+
+    @DeleteMapping("/{id}/extra-services/{extraServiceId}")
+    @Operation(summary = "Ek hizmetin bağını kaldır", description = "Yalnızca ara tablo satırı silinir, hizmet katalogda kalır")
+    public ReservationDetailResponse removeExtraService(@PathVariable Long id, @PathVariable Long extraServiceId) {
+        return reservationService.removeExtraService(id, extraServiceId);
     }
 }
