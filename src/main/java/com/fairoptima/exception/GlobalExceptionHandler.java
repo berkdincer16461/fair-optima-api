@@ -1,11 +1,14 @@
 package com.fairoptima.exception;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -68,8 +71,16 @@ public class GlobalExceptionHandler {
 
     // @PreAuthorize reddi: aşağıdaki genel yakalayıcıya düşüp 500 olmasın
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        log.warn("Yetki reddi (servis): kullanici={}, {} {}", request.getRemoteUser(), request.getMethod(), request.getRequestURI());
         return build(HttpStatus.FORBIDDEN, "Bu işlem için yetkiniz yok.");
+    }
+
+    // Veritabanı kesintisi programlama hatası değildir: 500 yerine 503
+    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class})
+    public ResponseEntity<ErrorResponse> handleDatabaseDown(Exception ex) {
+        log.error("Veritabanina erisilemiyor: {}", ex.getMessage());
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Veritabanına şu anda erişilemiyor.");
     }
 
     @ExceptionHandler(Exception.class)

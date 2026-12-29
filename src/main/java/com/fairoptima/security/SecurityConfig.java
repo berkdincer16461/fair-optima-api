@@ -57,7 +57,7 @@ public class SecurityConfig {
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 
                 // 2. Actuator Uçları (Health ve Info serbest, yönetim uçları ADMIN)
-                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
 
                 // 3. İşlem izinleri: HTTP metodu + yol + token'daki kapsam (scope)

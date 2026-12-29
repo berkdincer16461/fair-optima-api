@@ -1,0 +1,8 @@
+# Yalnizca derleme icin gerekenler imaja gonderilir
+*
+!pom.xml
+!src/main
+# Gizli bilgiler hicbir kosulda girmez
+**/.env
+**/*.pem
+**/*.key

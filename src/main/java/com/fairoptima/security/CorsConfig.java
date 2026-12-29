@@ -1,5 +1,6 @@
 package com.fairoptima.security;
 
+import com.fairoptima.config.RequestLoggingFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,6 +28,7 @@ public class CorsConfig {
         config.setAllowedOrigins(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        config.setExposedHeaders(List.of(RequestLoggingFilter.HEADER));
         config.setAllowCredentials(false); // çerez kullanılmıyor
         config.setMaxAge(Duration.ofHours(1));
 
