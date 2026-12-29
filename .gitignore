@@ -38,3 +38,5 @@ build/
 .env
 *.pem
 *.key
+# Yerel calistirmada olusan belge dizini
+/data/

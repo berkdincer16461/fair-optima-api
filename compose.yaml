@@ -75,10 +75,17 @@ services:
       # Ollama Windows'ta calisir; container ona ana makinenin adiyla ulasir
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       AI_CHAT_MODEL: ${AI_CHAT_MODEL:-qwen3:1.7b}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-qwen3-embedding:0.6b}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
+      RAG_SIMILARITY_THRESHOLD: ${RAG_SIMILARITY_THRESHOLD:-0.54}
+      RAG_INDEX_DIR: /data/rag-index
       AI_TIMEOUT: ${AI_TIMEOUT:-60s}
       AI_MAX_OUTPUT_TOKENS: ${AI_MAX_OUTPUT_TOKENS:-400}
       AI_QUOTA_MAX_CALLS: ${AI_QUOTA_MAX_CALLS:-10}
       AI_QUOTA_WINDOW: ${AI_QUOTA_WINDOW:-1m}
+    volumes:
+      # Belge vektorleri: container yenilenince yeniden hesaplanmaz
+      - rag-index:/data/rag-index
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -98,5 +105,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  rag-index:
   mysql-data:
   identity-keys:

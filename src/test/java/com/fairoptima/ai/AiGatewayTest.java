@@ -1,10 +1,8 @@
 package com.fairoptima.ai;
 
 import com.fairoptima.exception.AiException;
-import com.fairoptima.security.AdminLoginExtension;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ai.chat.client.ChatClient;
@@ -25,14 +23,12 @@ import java.net.ConnectException;
 import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@ExtendWith(AdminLoginExtension.class)
 class AiGatewayTest {
 
     private static final String VALID = """
@@ -45,7 +41,7 @@ class AiGatewayTest {
             @Override public ChatResponse call(Prompt prompt) { seen = prompt; return model.apply(prompt); }
             @Override public OllamaChatOptions getOptions() { return OllamaChatOptions.builder().model("m").build(); }
         };
-        AiGateway gateway = new AiGateway(ChatClient.builder(chatModel), new AiQuota(5, Duration.ofMinutes(1)),
+        AiGateway gateway = new AiGateway(ChatClient.builder(chatModel),
                 Validation.buildDefaultValidatorFactory().getValidator());
         return gateway.ask("test", resource("KURALLAR"), resource("Metin: {text}"), Map.of("text", text),
                 ModelBoothSuggestion.class, schema -> {});

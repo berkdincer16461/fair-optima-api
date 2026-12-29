@@ -1,6 +1,7 @@
 package com.fairoptima.service;
 
 import com.fairoptima.ai.AiGateway;
+import com.fairoptima.ai.AiQuota;
 import com.fairoptima.ai.ModelBoothSuggestion;
 import com.fairoptima.dto.CompanyResponse;
 import com.fairoptima.dto.request.BoothSuggestionRequest;
@@ -8,9 +9,11 @@ import com.fairoptima.dto.response.BoothSuggestionResponse;
 import com.fairoptima.dto.response.BoothTypeResponse;
 import com.fairoptima.exception.AiException;
 import com.fairoptima.exception.ResourceNotFoundException;
+import com.fairoptima.security.AdminLoginExtension;
 import com.fairoptima.service.impl.BoothSuggestionServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
@@ -21,12 +24,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+@ExtendWith(AdminLoginExtension.class)
 class BoothSuggestionServiceTest {
 
     private final CompanyService companies = mock(CompanyService.class);
     private final BoothTypeService types = mock(BoothTypeService.class);
     private final AiGateway gateway = mock(AiGateway.class);
-    private final BoothSuggestionService service = new BoothSuggestionServiceImpl(companies, types, gateway, null, null);
+    private final AiQuota quota = mock(AiQuota.class);
+    private final BoothSuggestionService service = new BoothSuggestionServiceImpl(companies, types, gateway, quota, null, null);
     private final BoothSuggestionRequest request = new BoothSuggestionRequest(1L, "2,5 kW guc, masa gerekiyor");
 
     @BeforeEach
@@ -91,6 +96,6 @@ class BoothSuggestionServiceTest {
     void someoneElsesCompany_neverReachesModel() {
         when(companies.getById(1L)).thenThrow(new ResourceNotFoundException("yok"));
         assertThrows(ResourceNotFoundException.class, () -> service.suggest(request));
-        verifyNoInteractions(gateway);
+        verifyNoInteractions(gateway, quota);
     }
 }

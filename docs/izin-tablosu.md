@@ -17,7 +17,8 @@
 | Rezervasyon oluşturma, güncelleme, iptal, ek hizmet bağlama | `reservation:write` | ❌ | ✅ | ❌ | ✅ |
 | Rezervasyon silme | `reservation:delete` | ❌ | ✅ | ❌ | ✅ |
 | Rezervasyon onaylama ve reddetme | `reservation:approve` | ❌ | ❌ | ✅ | ✅ |
-| Yapay zekâ işlevleri: stant önerisi (`/api/ai/**`) | `ai:use` | ❌ | ✅ | ✅ | ✅ |
+| Yapay zekâ işlevleri: stant önerisi ve belge soruları (`/api/ai/**`) | `ai:use` | ❌ | ✅ | ✅ | ✅ |
+| Belge dizinini güncelleme (`POST /api/ai/documents/index`) | `ai:use` ve `ADMIN` rolü | ❌ | ❌ | ❌ | ✅ |
 | Actuator yönetim uçları | `ADMIN` rolü | ❌ | ❌ | ❌ | ✅ |
 
 ## Kayıt düzeyi (şirket, şirket profili, rezervasyon)
@@ -33,12 +34,16 @@ Bir rezervasyonun sahibi, rezervasyonu yapan şirketin sahibidir. Şirketin sahi
 
 Stant önerisi (`/api/ai/booth-suggestions`) aynı okuma kuralına uyar: COMPANY yalnızca kendi şirketi için öneri alabilir, başkasınınki 404 olur ve model çağrılmaz.
 
-## Belge düzeyi (6. aşamada uygulanacak)
+## Belge düzeyi (`POST /api/ai/questions`)
 
 | Belge | READONLY | COMPANY | STAFF | ADMIN |
 |---|:---:|:---:|:---:|:---:|
 | PUBLIC | `ai:use` yok | ✅ | ✅ | ✅ |
 | STAFF (`docs:staff`) | ❌ | ❌ | ✅ | ✅ |
+
+PUBLIC: Katılım Koşulları, Stant Kurulum ve Söküm Kuralları, Elektrik ve Ağ Kullanım Kuralları, Sık Sorulan Sorular. STAFF: Personel İşletim Rehberi, Acil Durum ve Güvenlik Planı.
+
+Yetkisi olmayan kullanıcı için STAFF belgeleri aranmaz. Yanıt, bilgi hiç yokmuş gibi "bulamadım" olur.
 
 ## Hata kodları
 

@@ -32,6 +32,11 @@ public final class CurrentUser {
         return hasScope("record:write-all") ? null : subject();
     }
 
+    /** STAFF düzeyindeki belgeler aramaya dahil edilsin mi? */
+    public static boolean canReadStaffDocuments() {
+        return hasScope("docs:staff");
+    }
+
     private static boolean hasScope(String scope) {
         return authentication().getAuthorities().stream()
                 .anyMatch(a -> ("SCOPE_" + scope).equals(a.getAuthority()));

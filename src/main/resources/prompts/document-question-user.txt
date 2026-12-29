@@ -1,0 +1,7 @@
+<belgeler>
+{context}
+</belgeler>
+
+<soru>
+{question}
+</soru>

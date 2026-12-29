@@ -1,12 +1,14 @@
 package com.fairoptima.service.impl;
 
 import com.fairoptima.ai.AiGateway;
+import com.fairoptima.ai.AiQuota;
 import com.fairoptima.ai.ModelBoothSuggestion;
 import com.fairoptima.dto.request.BoothSuggestionRequest;
 import com.fairoptima.dto.response.BoothSuggestionResponse;
 import com.fairoptima.dto.response.BoothTypeResponse;
 import com.fairoptima.exception.AiException;
 import com.fairoptima.exception.BadRequestException;
+import com.fairoptima.security.CurrentUser;
 import com.fairoptima.service.BoothSuggestionService;
 import com.fairoptima.service.BoothTypeService;
 import com.fairoptima.service.CompanyService;
@@ -34,16 +36,18 @@ public class BoothSuggestionServiceImpl implements BoothSuggestionService {
     private final CompanyService companyService;
     private final BoothTypeService boothTypeService;
     private final AiGateway aiGateway;
+    private final AiQuota quota;
     private final Resource systemPrompt;
     private final Resource userPrompt;
 
     public BoothSuggestionServiceImpl(CompanyService companyService, BoothTypeService boothTypeService,
-                                      AiGateway aiGateway,
+                                      AiGateway aiGateway, AiQuota quota,
                                       @Value("classpath:prompts/booth-suggestion-system.txt") Resource systemPrompt,
                                       @Value("classpath:prompts/booth-suggestion-user.txt") Resource userPrompt) {
         this.companyService = companyService;
         this.boothTypeService = boothTypeService;
         this.aiGateway = aiGateway;
+        this.quota = quota;
         this.systemPrompt = systemPrompt;
         this.userPrompt = userPrompt;
     }
@@ -64,6 +68,7 @@ public class BoothSuggestionServiceImpl implements BoothSuggestionService {
                 "types", types.stream().map(BoothSuggestionServiceImpl::describe).collect(Collectors.joining("\n")),
                 "sector", sector,
                 "requirements", requirements);
+        quota.consume(CurrentUser.subject());
         ModelBoothSuggestion output = aiGateway.ask("stant-onerisi", systemPrompt, userPrompt, params,
                 ModelBoothSuggestion.class,
                 schema -> allowOnly(schema, types.stream().map(BoothTypeResponse::name).toList()));
