@@ -17,7 +17,7 @@ public class AdminLoginExtension implements BeforeEachCallback, AfterEachCallbac
 
     @Override
     public void beforeEach(ExtensionContext context) {
-        login("admin-sub", "ROLE_ADMIN");
+        login("admin-sub", "SCOPE_record:read-all", "SCOPE_record:write-all");
     }
 
     @Override

@@ -23,6 +23,7 @@ import com.fairoptima.repository.ReservationRepository;
 import com.fairoptima.security.CurrentUser;
 import com.fairoptima.service.ReservationService;
 import com.fairoptima.validation.DateRangeValidator;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,7 +54,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional(readOnly = true)
     public List<ReservationResponse> getAll() {
-        return reservationRepository.findAll().stream()
+        return reservationRepository.findAll(CurrentUser.readFilter()).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -61,17 +62,17 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional(readOnly = true)
     public ReservationDetailResponse getById(Long id) {
-        return mapToDetail(findDetailOrThrow(id));
+        return mapToDetail(findDetailOrThrow(id, CurrentUser.readFilter()));
     }
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_reservation:write')")
     public ReservationResponse create(ReservationRequest request) {
         Booth booth = boothRepository.findById(request.boothId())
                 .orElseThrow(() -> new ResourceNotFoundException("Stant bulunamadı: " + request.boothId()));
-        Company company = companyRepository.findById(request.companyId())
+        Company company = companyRepository.findAccessibleById(request.companyId(), CurrentUser.writeFilter())
                 .orElseThrow(() -> new ResourceNotFoundException("Şirket bulunamadı: " + request.companyId()));
-        CurrentUser.assertOwns(company.getOwnerSubject());
 
         validateBusinessRules(booth, request.startDate(), request.endDate(), request.requestedPowerKw(), request.requestedNetworkPorts(), null);
 
@@ -89,9 +90,9 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_reservation:write')")
     public ReservationResponse update(Long id, ReservationRequest request) {
-        Reservation r = findReservationOrThrow(id);
-        assertOwnsReservation(r);
+        Reservation r = findReservationOrThrow(id, CurrentUser.writeFilter());
         
         if (r.getStatus() != ReservationStatus.PENDING) {
             throw new BadRequestException("Sadece PENDING durumundaki rezervasyonlar güncellenebilir.");
@@ -99,9 +100,8 @@ public class ReservationServiceImpl implements ReservationService {
 
         Booth booth = boothRepository.findById(request.boothId())
                 .orElseThrow(() -> new ResourceNotFoundException("Stant bulunamadı: " + request.boothId()));
-        Company company = companyRepository.findById(request.companyId())
+        Company company = companyRepository.findAccessibleById(request.companyId(), CurrentUser.writeFilter())
                 .orElseThrow(() -> new ResourceNotFoundException("Şirket bulunamadı: " + request.companyId()));
-        CurrentUser.assertOwns(company.getOwnerSubject());
 
         validateBusinessRules(booth, request.startDate(), request.endDate(), request.requestedPowerKw(), request.requestedNetworkPorts(), id);
 
@@ -117,9 +117,9 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_reservation:write')")
     public ReservationResponse patch(Long id, ReservationPatchRequest request) {
-        Reservation r = findReservationOrThrow(id);
-        assertOwnsReservation(r);
+        Reservation r = findReservationOrThrow(id, CurrentUser.writeFilter());
         
         if (r.getStatus() != ReservationStatus.PENDING) {
             throw new BadRequestException("Sadece PENDING durumundaki rezervasyonlar güncellenebilir.");
@@ -142,8 +142,9 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_reservation:delete')")
     public void delete(Long id) {
-        Reservation r = findReservationOrThrow(id);
+        Reservation r = findReservationOrThrow(id, CurrentUser.writeFilter());
         if (r.getStatus() == ReservationStatus.APPROVED) {
             throw new BadRequestException("Onaylanmış rezervasyon doğrudan silinemez, önce iptal edilmelidir.");
         }
@@ -152,8 +153,9 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_reservation:approve')")
     public ReservationResponse approve(Long id) {
-        Reservation r = findReservationOrThrow(id);
+        Reservation r = findReservationOrThrow(id, CurrentUser.readFilter());
         if (r.getStatus() != ReservationStatus.PENDING) {
             throw new BadRequestException("Sadece PENDING durumundaki rezervasyon onaylanabilir.");
         }
@@ -170,8 +172,9 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_reservation:approve')")
     public ReservationResponse reject(Long id) {
-        Reservation r = findReservationOrThrow(id);
+        Reservation r = findReservationOrThrow(id, CurrentUser.readFilter());
         if (r.getStatus() != ReservationStatus.PENDING) {
             throw new BadRequestException("Only PENDING reservations can be rejected.");
         }
@@ -182,9 +185,9 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_reservation:write')")
     public ReservationResponse cancel(Long id) {
-        Reservation r = findReservationOrThrow(id);
-        assertOwnsReservation(r);
+        Reservation r = findReservationOrThrow(id, CurrentUser.writeFilter());
         ReservationStatus previous = r.getStatus();
         if (previous != ReservationStatus.PENDING && previous != ReservationStatus.APPROVED) {
             throw new BadRequestException("Only PENDING or APPROVED reservations can be cancelled.");
@@ -205,6 +208,7 @@ public class ReservationServiceImpl implements ReservationService {
     // Aynı hizmeti iki kez eklemek sonucu değiştirmez (Set), bu yüzden uç nokta PUT'tur.
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_reservation:write')")
     public ReservationDetailResponse addExtraService(Long id, Long extraServiceId) {
         Reservation r = findEditableDetail(id);
         ExtraService service = extraServiceRepository.findById(extraServiceId)
@@ -219,6 +223,7 @@ public class ReservationServiceImpl implements ReservationService {
     // Yalnızca ara tablo satırı silinir; hizmet katalogda ve diğer rezervasyonlarda kalır.
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_reservation:write')")
     public ReservationDetailResponse removeExtraService(Long id, Long extraServiceId) {
         Reservation r = findEditableDetail(id);
         ExtraService service = r.getExtraServices().stream()
@@ -230,16 +235,15 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     private Reservation findEditableDetail(Long id) {
-        Reservation r = findDetailOrThrow(id);
-        assertOwnsReservation(r);
+        Reservation r = findDetailOrThrow(id, CurrentUser.writeFilter());
         if (r.getStatus() != ReservationStatus.PENDING) {
             throw new BadRequestException("Sadece PENDING durumundaki rezervasyonların ek hizmetleri değiştirilebilir.");
         }
         return r;
     }
 
-    private Reservation findDetailOrThrow(Long id) {
-        return reservationRepository.findDetailById(id)
+    private Reservation findDetailOrThrow(Long id, String ownerSubject) {
+        return reservationRepository.findDetailById(id, ownerSubject)
                 .orElseThrow(() -> new ResourceNotFoundException("Rezervasyon bulunamadı: " + id));
     }
 
@@ -259,12 +263,9 @@ public class ReservationServiceImpl implements ReservationService {
                 services, dailyTotal);
     }
 
-    private void assertOwnsReservation(Reservation r) {
-        CurrentUser.assertOwns(r.getCompany().getOwnerSubject());
-    }
-
-    private Reservation findReservationOrThrow(Long id) {
-        return reservationRepository.findById(id)
+    // Kayıt yoksa da, başkasına aitse de aynı 404 döner; varlığı açığa çıkmaz
+    private Reservation findReservationOrThrow(Long id, String ownerSubject) {
+        return reservationRepository.findAccessibleById(id, ownerSubject)
                 .orElseThrow(() -> new ResourceNotFoundException("Rezervasyon bulunamadı: " + id));
     }
 

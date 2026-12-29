@@ -42,19 +42,20 @@ public class DataSeedServiceImpl implements DataSeedService {
             return;
         }
         Map<String, Permission> permissions = new HashMap<>();
+        // record:read-all / write-all yoksa kullanıcı yalnızca kendi kayıtlarına erişir
         Role readonly = role("READONLY", permissions,
-                "catalog:read", "company:read", "reservation:read");
+                "catalog:read", "company:read", "reservation:read", "record:read-all");
         Role company = role("COMPANY", permissions,
-                "catalog:read", "company:read", "company:write",
-                "reservation:read", "reservation:write", "ai:use");
+                "catalog:read", "company:read", "company:profile", "company:write",
+                "reservation:read", "reservation:write", "reservation:delete", "ai:use");
         Role staff = role("STAFF", permissions,
-                "catalog:read", "catalog:write", "company:read",
-                "reservation:read", "reservation:approve", "ai:use", "docs:staff");
+                "catalog:read", "catalog:write", "company:read", "company:profile",
+                "reservation:read", "reservation:approve", "record:read-all", "ai:use", "docs:staff");
         Role admin = role("ADMIN", permissions,
                 "catalog:read", "catalog:write", "catalog:delete",
-                "company:read", "company:write", "company:delete",
+                "company:read", "company:profile", "company:write", "company:delete",
                 "reservation:read", "reservation:write", "reservation:approve", "reservation:delete",
-                "ai:use", "docs:staff");
+                "record:read-all", "record:write-all", "ai:use", "docs:staff");
 
         // UUID'ler sabit: ana API'nin örnek şirketleri bu kimliklere bağlanır
         user("00000000-0000-4000-8000-000000000001", "admin", true, admin);

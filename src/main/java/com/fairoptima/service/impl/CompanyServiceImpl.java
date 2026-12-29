@@ -14,6 +14,7 @@ import com.fairoptima.repository.CompanyRepository;
 import com.fairoptima.repository.ReservationRepository;
 import com.fairoptima.security.CurrentUser;
 import com.fairoptima.service.CompanyService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_company:write')")
     public CompanyResponse create(CompanyRequest request) {
         Company company = new Company();
         company.setOwnerSubject(CurrentUser.subject());
@@ -43,30 +45,32 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional(readOnly = true)
     public CompanyResponse getById(Long id) {
-        return toResponse(findOrThrow(id));
+        return toResponse(findReadable(id));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CompanyResponse> getAll(String sector) {
-        List<Company> companies = (sector == null || sector.isBlank())
-                ? companyRepository.findAll()
-                : companyRepository.findBySector(sector);
+        // Kısıt sorgunun içinde: başkasının kaydı uygulamaya hiç yüklenmez
+        List<Company> companies = companyRepository.search(
+                sector == null || sector.isBlank() ? null : sector, CurrentUser.readFilter());
         return companies.stream().map(this::toResponse).toList();
     }
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_company:write')")
     public CompanyResponse update(Long id, CompanyRequest request) {
-        Company company = findOwnedOrThrow(id);
+        Company company = findWritable(id);
         apply(company, request);
         return toResponse(companyRepository.update(company));
     }
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_company:write')")
     public CompanyResponse patch(Long id, CompanyPatchRequest request) {
-        Company company = findOwnedOrThrow(id);
+        Company company = findWritable(id);
         if (request.name() != null) company.setName(request.name());
         if (request.sector() != null) company.setSector(request.sector());
         if (request.contactEmail() != null) company.setContactEmail(request.contactEmail());
@@ -77,8 +81,9 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_company:delete')")
     public void delete(Long id) {
-        Company company = findOrThrow(id);
+        Company company = findWritable(id);
         
         // İş Kuralı: Şirketin aktif rezervasyonu varsa silinmesini engelle
         if (reservationRepository.countByCompanyId(id) > 0) {
@@ -91,14 +96,15 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional(readOnly = true)
     public CompanyProfileResponse getProfile(Long companyId) {
-        return toProfileResponse(companyId, findProfileOrThrow(findOwnedOrThrow(companyId)));
+        return toProfileResponse(companyId, findProfileOrThrow(findReadable(companyId)));
     }
 
     // Profil yoksa oluşturur, varsa tamamen günceller. persist çağrısı yok: cascade profili kendisi kaydeder.
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_company:write')")
     public CompanyProfileResponse saveProfile(Long companyId, CompanyProfileRequest request) {
-        Company company = findOwnedOrThrow(companyId);
+        Company company = findWritable(companyId);
         checkTaxNumberUnique(request.taxNumber(), companyId);
 
         CompanyProfile profile = company.getProfile() != null ? company.getProfile() : new CompanyProfile();
@@ -112,8 +118,9 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_company:write')")
     public CompanyProfileResponse patchProfile(Long companyId, CompanyProfilePatchRequest request) {
-        Company company = findOwnedOrThrow(companyId);
+        Company company = findWritable(companyId);
         CompanyProfile profile = findProfileOrThrow(company);
         if (request.taxNumber() != null) {
             checkTaxNumberUnique(request.taxNumber(), companyId);
@@ -128,8 +135,9 @@ public class CompanyServiceImpl implements CompanyService {
     // Yalnızca ilişki koparılır; sahipsiz kalan profil satırını orphanRemoval siler, şirket kalır.
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_company:write')")
     public void deleteProfile(Long companyId) {
-        Company company = findOwnedOrThrow(companyId);
+        Company company = findWritable(companyId);
         findProfileOrThrow(company);
         company.setProfile(null);
         companyRepository.update(company);
@@ -161,14 +169,17 @@ public class CompanyServiceImpl implements CompanyService {
                 .map(Company::getId).findFirst().orElse(null);
     }
 
-    private Company findOwnedOrThrow(Long id) {
-        Company company = findOrThrow(id);
-        CurrentUser.assertOwns(company.getOwnerSubject());
-        return company;
+    private Company findReadable(Long id) {
+        return findOrThrow(id, CurrentUser.readFilter());
     }
 
-    private Company findOrThrow(Long id) {
-        return companyRepository.findById(id)
+    private Company findWritable(Long id) {
+        return findOrThrow(id, CurrentUser.writeFilter());
+    }
+
+    // Kayıt yoksa da, başkasına aitse de aynı 404 döner; varlığı açığa çıkmaz
+    private Company findOrThrow(Long id, String ownerSubject) {
+        return companyRepository.findAccessibleById(id, ownerSubject)
                 .orElseThrow(() -> new ResourceNotFoundException("Şirket", id));
     }
 

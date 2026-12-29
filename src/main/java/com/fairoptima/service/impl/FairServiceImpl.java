@@ -11,6 +11,7 @@ import com.fairoptima.repository.FairRepository;
 import com.fairoptima.repository.HallRepository;
 import com.fairoptima.service.FairService;
 import com.fairoptima.validation.DateRangeValidator;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,7 @@ public class FairServiceImpl implements FairService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public FairResponse create(FairRequest request) {
         validateDates(request.startDate(), request.endDate());
         Fair fair = new Fair();
@@ -53,6 +55,7 @@ public class FairServiceImpl implements FairService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public FairResponse update(Long id, FairRequest request) {
         Fair fair = findOrThrow(id);
         validateDates(request.startDate(), request.endDate());
@@ -65,6 +68,7 @@ public class FairServiceImpl implements FairService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public FairResponse patch(Long id, FairPatchRequest request) {
         Fair fair = findOrThrow(id);
         // Kural iki alana bağlı: gönderilen tarih, kayıttaki diğer tarihle birlikte denetlenir
@@ -82,6 +86,7 @@ public class FairServiceImpl implements FairService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:delete')")
     public void delete(Long id) {
         Fair fair = findOrThrow(id);
         if (hallRepository.countByFairId(id) > 0) {

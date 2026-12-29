@@ -62,7 +62,7 @@ class CompanyServiceWriteTest {
 
     @Test
     void update_replacesAllFields() {
-        when(companyRepository.findById(1L)).thenReturn(Optional.of(existing(1L)));
+        when(companyRepository.findAccessibleById(1L, null)).thenReturn(Optional.of(existing(1L)));
         when(companyRepository.update(any(Company.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CompanyResponse r = companyService.update(1L,
@@ -78,7 +78,7 @@ class CompanyServiceWriteTest {
 
     @Test
     void update_whenNotFound_throwsAndDoesNotUpdate() {
-        when(companyRepository.findById(99L)).thenReturn(Optional.empty());
+        when(companyRepository.findAccessibleById(99L, null)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> companyService.update(99L,
                 new CompanyRequest("X", "Y", "x@y.com", null, null)));
@@ -88,7 +88,7 @@ class CompanyServiceWriteTest {
 
     @Test
     void patch_changesOnlySentFields() {
-        when(companyRepository.findById(1L)).thenReturn(Optional.of(existing(1L)));
+        when(companyRepository.findAccessibleById(1L, null)).thenReturn(Optional.of(existing(1L)));
         when(companyRepository.update(any(Company.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CompanyResponse r = companyService.patch(1L,
@@ -104,7 +104,7 @@ class CompanyServiceWriteTest {
 
     @Test
     void patch_whenNotFound_throws() {
-        when(companyRepository.findById(99L)).thenReturn(Optional.empty());
+        when(companyRepository.findAccessibleById(99L, null)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> companyService.patch(99L,
                 new CompanyPatchRequest("Ad", null, null, null, null)));
@@ -114,7 +114,7 @@ class CompanyServiceWriteTest {
 
     @Test
     void delete_whenNotFound_throwsAndDoesNotDelete() {
-        when(companyRepository.findById(99L)).thenReturn(Optional.empty());
+        when(companyRepository.findAccessibleById(99L, null)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> companyService.delete(99L));
 

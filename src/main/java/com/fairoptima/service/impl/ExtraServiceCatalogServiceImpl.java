@@ -8,6 +8,7 @@ import com.fairoptima.exception.BadRequestException;
 import com.fairoptima.exception.ResourceNotFoundException;
 import com.fairoptima.repository.ExtraServiceRepository;
 import com.fairoptima.service.ExtraServiceCatalogService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,7 @@ public class ExtraServiceCatalogServiceImpl implements ExtraServiceCatalogServic
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public ExtraServiceResponse create(ExtraServiceRequest request) {
         checkNameUnique(request.name(), null);
         ExtraService service = new ExtraService();
@@ -45,6 +47,7 @@ public class ExtraServiceCatalogServiceImpl implements ExtraServiceCatalogServic
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public ExtraServiceResponse update(Long id, ExtraServiceRequest request) {
         ExtraService service = findOrThrow(id);
         checkNameUnique(request.name(), id);
@@ -54,6 +57,7 @@ public class ExtraServiceCatalogServiceImpl implements ExtraServiceCatalogServic
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public ExtraServiceResponse patch(Long id, ExtraServicePatchRequest request) {
         ExtraService service = findOrThrow(id);
         if (request.name() != null) {
@@ -68,6 +72,7 @@ public class ExtraServiceCatalogServiceImpl implements ExtraServiceCatalogServic
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:delete')")
     public void delete(Long id) {
         ExtraService service = findOrThrow(id);
         if (extraServiceRepository.countReservationsByServiceId(id) > 0) {

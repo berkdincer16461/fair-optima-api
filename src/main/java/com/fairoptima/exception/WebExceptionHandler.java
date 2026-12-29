@@ -10,10 +10,11 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Spring MVC'nin kendi urettigi 405, 415 ve eksik parametre hatalarini ortak ErrorResponse modeline cevirir.
- * Yalnizca bu uc hata turunu yakalar, diger hatalar GlobalExceptionHandler'da kalir.
+ * Yalnizca bu turleri ve olmayan adresleri yakalar, diger hatalar GlobalExceptionHandler'da kalir.
  */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -42,6 +43,13 @@ public class WebExceptionHandler {
     public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(build(HttpStatus.BAD_REQUEST, "Eksik parametre: " + ex.getParameterName()));
+    }
+
+    // Olmayan adres hiçbir controller'a ulaşmadığı için bu sınıfta (paket kısıtı olmadan) yakalanır
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(build(HttpStatus.NOT_FOUND, "Böyle bir adres yok"));
     }
 
     private ErrorResponse build(HttpStatus status, String message) {

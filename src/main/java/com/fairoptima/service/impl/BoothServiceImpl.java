@@ -14,6 +14,7 @@ import com.fairoptima.repository.BoothTypeRepository;
 import com.fairoptima.repository.HallRepository;
 import com.fairoptima.repository.ReservationRepository;
 import com.fairoptima.service.BoothService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +42,7 @@ public class BoothServiceImpl implements BoothService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public BoothResponse create(BoothRequest request) {
         // boothCode unique kontrolu (ayni kod varsa 400)
         if (boothRepository.findByBoothCode(request.boothCode()).isPresent()) {
@@ -94,6 +96,7 @@ public class BoothServiceImpl implements BoothService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public BoothResponse update(Long id, BoothRequest request) {
         Booth existing = boothRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Stant bulunamadi. ID: " + id));
@@ -123,6 +126,7 @@ public class BoothServiceImpl implements BoothService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public BoothResponse patch(Long id, BoothPatchRequest request) {
         Booth existing = boothRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Stant bulunamadi. ID: " + id));
@@ -164,6 +168,7 @@ public class BoothServiceImpl implements BoothService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:delete')")
     public void delete(Long id) {
         Booth booth = boothRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Stant bulunamadi. ID: " + id));

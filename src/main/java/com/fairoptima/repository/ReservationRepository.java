@@ -8,9 +8,10 @@ import java.util.Optional;
 
 public interface ReservationRepository {
     Reservation save(Reservation reservation);
-    Optional<Reservation> findById(Long id);
-    Optional<Reservation> findDetailById(Long id);
-    List<Reservation> findAll();
+    // ownerSubject: rezervasyonu yapan şirketin sahibi. null ise kısıt uygulanmaz.
+    Optional<Reservation> findAccessibleById(Long id, String ownerSubject);
+    Optional<Reservation> findDetailById(Long id, String ownerSubject);
+    List<Reservation> findAll(String ownerSubject);
     Reservation update(Reservation reservation);
     void delete(Reservation reservation);
     
@@ -20,5 +21,4 @@ public interface ReservationRepository {
     
     long countByCompanyId(Long companyId);
     long countByBoothId(Long boothId);
-    List<Reservation> findByCompanyId(Long companyId);
 }

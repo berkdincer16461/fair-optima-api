@@ -16,30 +16,27 @@ class CurrentUserTest {
 
     @Test
     void noAuthentication_isRejected() {
-        assertThrows(ForbiddenException.class, () -> CurrentUser.assertOwns("a"));
+        assertThrows(ForbiddenException.class, CurrentUser::readFilter);
+        assertThrows(ForbiddenException.class, CurrentUser::writeFilter);
     }
 
     @Test
-    void admin_canActOnAnyRecord() {
-        AdminLoginExtension.login("x", "ROLE_ADMIN");
-        assertDoesNotThrow(() -> CurrentUser.assertOwns("a"));
+    void ordinaryUser_isLimitedToOwnRecords() {
+        AdminLoginExtension.login("a", "SCOPE_reservation:read", "SCOPE_reservation:write");
+        assertEquals("a", CurrentUser.readFilter());
+        assertEquals("a", CurrentUser.writeFilter());
     }
 
     @Test
-    void owner_isAllowed() {
-        AdminLoginExtension.login("a", "ROLE_COMPANY");
-        assertDoesNotThrow(() -> CurrentUser.assertOwns("a"));
+    void readAll_doesNotGrantWriteAll() {
+        AdminLoginExtension.login("staff", "SCOPE_record:read-all");
+        assertNull(CurrentUser.readFilter());
+        assertEquals("staff", CurrentUser.writeFilter());
     }
 
     @Test
-    void otherUserWithSameRole_isRejected() {
-        AdminLoginExtension.login("b", "ROLE_COMPANY");
-        assertThrows(ForbiddenException.class, () -> CurrentUser.assertOwns("a"));
-    }
-
-    @Test
-    void recordWithoutOwner_isRejected() {
-        AdminLoginExtension.login("b", "ROLE_COMPANY");
-        assertThrows(ForbiddenException.class, () -> CurrentUser.assertOwns(null));
+    void writeAll_hasNoOwnerLimit() {
+        AdminLoginExtension.login("admin", "SCOPE_record:read-all", "SCOPE_record:write-all");
+        assertNull(CurrentUser.writeFilter());
     }
 }

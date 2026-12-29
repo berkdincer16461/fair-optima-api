@@ -64,7 +64,7 @@ class ReservationStatusTransitionTest {
 
     @Test
     void reject_pending_setsRejected() {
-        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findAccessibleById(1L, null)).thenReturn(Optional.of(reservation));
 
         ReservationResponse r = reservationService.reject(1L);
 
@@ -75,7 +75,7 @@ class ReservationStatusTransitionTest {
     @Test
     void reject_whenNotPending_throws() {
         reservation.setStatus(ReservationStatus.APPROVED);
-        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findAccessibleById(1L, null)).thenReturn(Optional.of(reservation));
 
         assertThrows(BadRequestException.class, () -> reservationService.reject(1L));
 
@@ -86,7 +86,7 @@ class ReservationStatusTransitionTest {
     void cancel_approved_freesBooth() {
         reservation.setStatus(ReservationStatus.APPROVED);
         booth.setStatus(BoothStatus.RESERVED);
-        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findAccessibleById(1L, null)).thenReturn(Optional.of(reservation));
 
         ReservationResponse r = reservationService.cancel(1L);
 
@@ -98,7 +98,7 @@ class ReservationStatusTransitionTest {
     @Test
     void cancel_whenAlreadyCancelled_throws() {
         reservation.setStatus(ReservationStatus.CANCELLED);
-        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findAccessibleById(1L, null)).thenReturn(Optional.of(reservation));
 
         assertThrows(BadRequestException.class, () -> reservationService.cancel(1L));
 

@@ -84,7 +84,7 @@ class ReservationServiceTest {
     @DisplayName("create: Her sey uygunsa rezervasyonu PENDING olarak kaydeder")
     void create_successful() {
         when(boothRepository.findById(1L)).thenReturn(Optional.of(booth));
-        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(companyRepository.findAccessibleById(1L, null)).thenReturn(Optional.of(company));
         when(reservationRepository.save(any())).thenAnswer(i -> {
             Reservation r = i.getArgument(0);
             ReflectionTestUtils.setField(r, "id", 100L);
@@ -104,7 +104,7 @@ class ReservationServiceTest {
     void create_fairNotActive_throws() {
         fair.setStatus(FairStatus.DRAFT);
         when(boothRepository.findById(1L)).thenReturn(Optional.of(booth));
-        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(companyRepository.findAccessibleById(1L, null)).thenReturn(Optional.of(company));
         
         ReservationRequest req = new ReservationRequest(1L, 1L, LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 5), 10.0, 5);
         assertThrows(BadRequestException.class, () -> reservationService.create(req));
@@ -114,7 +114,7 @@ class ReservationServiceTest {
     @DisplayName("create: Salon elektrik kapasitesi asiliyorsa hata firlatir")
     void create_powerCapacityExceeded_throws() {
         when(boothRepository.findById(1L)).thenReturn(Optional.of(booth));
-        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(companyRepository.findAccessibleById(1L, null)).thenReturn(Optional.of(company));
         
         // Salonda halihazirda 95 kW kullaniliyor, 10 kW daha istenirse 105 olur (100 limiti asar)
         when(reservationRepository.sumRequestedPowerByHallId(eq(1L), any(), any(), any(), any())).thenReturn(95.0);
@@ -126,7 +126,7 @@ class ReservationServiceTest {
     @Test
     @DisplayName("approve: Durumu APPROVED yapar ve stanti RESERVED ceker")
     void approve_successful() {
-        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findAccessibleById(1L, null)).thenReturn(Optional.of(reservation));
         when(reservationRepository.update(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
         
         ReservationResponse res = reservationService.approve(1L);

@@ -28,25 +28,37 @@ public class ReservationRepositoryImpl implements ReservationRepository {
     }
 
     @Override
-    public Optional<Reservation> findById(Long id) {
-        return Optional.ofNullable(entityManager.find(Reservation.class, id));
+    public Optional<Reservation> findAccessibleById(Long id, String ownerSubject) {
+        return entityManager.createQuery(
+                        "SELECT r FROM Reservation r JOIN FETCH r.company c WHERE r.id = :id " +
+                        "AND (:owner IS NULL OR c.ownerSubject = :owner)", Reservation.class)
+                .setParameter("id", id)
+                .setParameter("owner", ownerSubject)
+                .getResultStream()
+                .findFirst();
     }
 
     // Detay: ek hizmetler de tek sorguda gelir. LEFT JOIN, hizmeti olmayan rezervasyonu da döndürür.
     @Override
-    public Optional<Reservation> findDetailById(Long id) {
+    public Optional<Reservation> findDetailById(Long id, String ownerSubject) {
         return entityManager.createQuery(
-                        "SELECT r FROM Reservation r JOIN FETCH r.booth JOIN FETCH r.company " +
-                        "LEFT JOIN FETCH r.extraServices WHERE r.id = :id", Reservation.class)
+                        "SELECT r FROM Reservation r JOIN FETCH r.booth JOIN FETCH r.company c " +
+                        "LEFT JOIN FETCH r.extraServices WHERE r.id = :id " +
+                        "AND (:owner IS NULL OR c.ownerSubject = :owner)", Reservation.class)
                 .setParameter("id", id)
+                .setParameter("owner", ownerSubject)
                 .getResultStream()
                 .findFirst();
     }
 
     // Liste: yanıtta kullanılan stant ve şirket yüklenir (N+1 olmaz), ek hizmetler yüklenmez.
     @Override
-    public List<Reservation> findAll() {
-        return entityManager.createQuery("SELECT r FROM Reservation r JOIN FETCH r.booth JOIN FETCH r.company ORDER BY r.createdAt DESC, r.id DESC", Reservation.class)
+    public List<Reservation> findAll(String ownerSubject) {
+        return entityManager.createQuery(
+                        "SELECT r FROM Reservation r JOIN FETCH r.booth JOIN FETCH r.company c " +
+                        "WHERE (:owner IS NULL OR c.ownerSubject = :owner) " +
+                        "ORDER BY r.createdAt DESC, r.id DESC", Reservation.class)
+                .setParameter("owner", ownerSubject)
                 .getResultList();
     }
 
@@ -113,12 +125,5 @@ public class ReservationRepositoryImpl implements ReservationRepository {
         return entityManager.createQuery("SELECT COUNT(r) FROM Reservation r WHERE r.booth.id = :boothId", Long.class)
                 .setParameter("boothId", boothId)
                 .getSingleResult();
-    }
-
-    @Override
-    public List<Reservation> findByCompanyId(Long companyId) {
-        return entityManager.createQuery("SELECT r FROM Reservation r WHERE r.company.id = :companyId ORDER BY r.startDate DESC", Reservation.class)
-                .setParameter("companyId", companyId)
-                .getResultList();
     }
 }

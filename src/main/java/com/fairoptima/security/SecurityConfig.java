@@ -3,7 +3,9 @@ package com.fairoptima.security;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.ObjectPostProcessor;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.context.annotation.Configuration;
@@ -16,7 +18,13 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity // Service katmanındaki @PreAuthorize kurallarını etkinleştirir
 public class SecurityConfig {
+
+    private static final String[] CATALOG = {
+            "/api/fairs/**", "/api/halls/**", "/api/booths/**", "/api/booth-types/**",
+            "/api/extra-services/**", "/api/pricing/**"
+    };
 
     private final CustomAuthenticationEntryPoint authenticationEntryPoint;
     private final CustomAccessDeniedHandler accessDeniedHandler;
@@ -33,6 +41,10 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+            // CORS denetimi kimlik denetiminden önce çalışır; ön kontrol (OPTIONS) token istemez
+            .cors(Customizer.withDefaults())
+            // CSRF, tarayıcının kimlik bilgisini (çerez, Basic) kendiliğinden göndermesine dayanır.
+            // Bearer başlığını tarayıcı kendiliğinden eklemez, bu yüzden koruma gerekmez.
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(exceptions -> exceptions
@@ -48,17 +60,24 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
 
-                // 3. RBAC Yetki Matrisi (HTTP Metot Bazlı)
-                .requestMatchers(HttpMethod.POST, "/api/reservations/*/approve", "/api/reservations/*/reject").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.POST, "/api/extra-services/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/extra-services/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.PATCH, "/api/extra-services/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/reservations/*/extra-services/*", "/api/companies/*/profile").hasAnyRole("COMPANY", "ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("READONLY", "COMPANY", "STAFF", "ADMIN")
-                .requestMatchers(HttpMethod.POST, "/api/**").hasAnyRole("COMPANY", "ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/**").hasAnyRole("COMPANY", "ADMIN")
-                .requestMatchers(HttpMethod.PATCH, "/api/**").hasAnyRole("COMPANY", "ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/**").hasRole("ADMIN")
+                // 3. İşlem izinleri: HTTP metodu + yol + token'daki kapsam (scope)
+                // Rezervasyonlar. Onay/ret iznini ayrıca Service katmanındaki @PreAuthorize denetler.
+                .requestMatchers(HttpMethod.GET, "/api/reservations/**").hasAuthority("SCOPE_reservation:read")
+                .requestMatchers(HttpMethod.POST, "/api/reservations/*/approve", "/api/reservations/*/reject")
+                    .hasAnyAuthority("SCOPE_reservation:write", "SCOPE_reservation:approve")
+                .requestMatchers(HttpMethod.DELETE, "/api/reservations/*/extra-services/*").hasAuthority("SCOPE_reservation:write")
+                .requestMatchers(HttpMethod.DELETE, "/api/reservations/**").hasAuthority("SCOPE_reservation:delete")
+                .requestMatchers("/api/reservations/**").hasAuthority("SCOPE_reservation:write")
+                // Şirketler. Profil (vergi no, telefon) ayrı izin ister.
+                .requestMatchers(HttpMethod.GET, "/api/companies/*/profile").hasAuthority("SCOPE_company:profile")
+                .requestMatchers(HttpMethod.GET, "/api/companies/**").hasAuthority("SCOPE_company:read")
+                .requestMatchers(HttpMethod.DELETE, "/api/companies/*/profile").hasAuthority("SCOPE_company:write")
+                .requestMatchers(HttpMethod.DELETE, "/api/companies/**").hasAuthority("SCOPE_company:delete")
+                .requestMatchers("/api/companies/**").hasAuthority("SCOPE_company:write")
+                // Katalog: fuar, salon, stant, stant tipi, ek hizmet, fiyat
+                .requestMatchers(HttpMethod.GET, CATALOG).hasAuthority("SCOPE_catalog:read")
+                .requestMatchers(HttpMethod.DELETE, CATALOG).hasAuthority("SCOPE_catalog:delete")
+                .requestMatchers(CATALOG).hasAuthority("SCOPE_catalog:write")
 
                 // 4. Diğer tüm istekler kimlik doğrulamasına tabi
                 .anyRequest().authenticated()

@@ -10,6 +10,7 @@ import com.fairoptima.exception.ResourceNotFoundException;
 import com.fairoptima.repository.FairRepository;
 import com.fairoptima.repository.HallRepository;
 import com.fairoptima.service.HallService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,7 @@ public class HallServiceImpl implements HallService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public HallResponse create(HallRequest request) {
         Hall hall = new Hall();
         apply(hall, request);
@@ -49,6 +51,7 @@ public class HallServiceImpl implements HallService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public HallResponse update(Long id, HallRequest request) {
         Hall hall = findOrThrow(id);
         apply(hall, request);
@@ -57,6 +60,7 @@ public class HallServiceImpl implements HallService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public HallResponse patch(Long id, HallPatchRequest request) {
         Hall hall = findOrThrow(id);
         if (request.name() != null) hall.setName(request.name());
@@ -69,6 +73,7 @@ public class HallServiceImpl implements HallService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:delete')")
     public void delete(Long id) {
         Hall hall = findOrThrow(id);
         if (hallRepository.countBoothsByHallId(id) > 0) {

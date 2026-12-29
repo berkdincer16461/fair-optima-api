@@ -8,6 +8,7 @@ import com.fairoptima.exception.BadRequestException;
 import com.fairoptima.exception.ResourceNotFoundException;
 import com.fairoptima.repository.BoothTypeRepository;
 import com.fairoptima.service.BoothTypeService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,7 @@ public class BoothTypeServiceImpl implements BoothTypeService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public BoothTypeResponse create(BoothTypeRequest request) {
         checkNameUnique(request.name(), null);
         BoothType type = new BoothType();
@@ -45,6 +47,7 @@ public class BoothTypeServiceImpl implements BoothTypeService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public BoothTypeResponse update(Long id, BoothTypeRequest request) {
         BoothType type = findOrThrow(id);
         checkNameUnique(request.name(), id);
@@ -54,6 +57,7 @@ public class BoothTypeServiceImpl implements BoothTypeService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:write')")
     public BoothTypeResponse patch(Long id, BoothTypePatchRequest request) {
         BoothType type = findOrThrow(id);
         if (request.name() != null) {
@@ -68,6 +72,7 @@ public class BoothTypeServiceImpl implements BoothTypeService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasAuthority('SCOPE_catalog:delete')")
     public void delete(Long id) {
         BoothType type = findOrThrow(id);
         if (boothTypeRepository.countBoothsByTypeId(id) > 0) {

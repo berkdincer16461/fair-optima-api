@@ -19,16 +19,22 @@ public final class CurrentUser {
         return authentication().getName();
     }
 
-    /** ADMIN bütün kayıtlarda, diğerleri yalnızca kendilerine ait kayıtlarda işlem yapabilir. */
-    public static void assertOwns(String ownerSubject) {
-        if (!hasRole("ADMIN") && !subject().equals(ownerSubject)) {
-            throw new ForbiddenException("Yalnızca kendi şirketinize ait kayıtlar üzerinde işlem yapabilirsiniz.");
-        }
+    /**
+     * Okuma sorgularına eklenecek sahip kısıtı.
+     * null: kısıt yok (record:read-all). Dolu: yalnızca bu kişinin kayıtları.
+     */
+    public static String readFilter() {
+        return hasScope("record:read-all") ? null : subject();
     }
 
-    private static boolean hasRole(String role) {
+    /** Değiştirme sorgularına eklenecek sahip kısıtı. Her kaydı okuyabilen, her kaydı değiştiremez. */
+    public static String writeFilter() {
+        return hasScope("record:write-all") ? null : subject();
+    }
+
+    private static boolean hasScope(String scope) {
         return authentication().getAuthorities().stream()
-                .anyMatch(a -> ("ROLE_" + role).equals(a.getAuthority()));
+                .anyMatch(a -> ("SCOPE_" + scope).equals(a.getAuthority()));
     }
 
     private static Authentication authentication() {

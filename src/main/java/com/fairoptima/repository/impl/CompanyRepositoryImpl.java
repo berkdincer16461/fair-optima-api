@@ -26,13 +26,21 @@ public class CompanyRepositoryImpl implements CompanyRepository {
     }
 
     @Override
-    public Optional<Company> findById(Long id) {
-        return Optional.ofNullable(em.find(Company.class, id));
+    public Optional<Company> findAccessibleById(Long id, String ownerSubject) {
+        return em.createQuery("SELECT c FROM Company c WHERE c.id = :id " +
+                        "AND (:owner IS NULL OR c.ownerSubject = :owner)", Company.class)
+                .setParameter("id", id)
+                .setParameter("owner", ownerSubject)
+                .getResultStream()
+                .findFirst();
     }
 
     @Override
-    public List<Company> findAll() {
-        return em.createQuery("SELECT c FROM Company c ORDER BY c.id", Company.class)
+    public List<Company> search(String sector, String ownerSubject) {
+        return em.createQuery("SELECT c FROM Company c WHERE (:sector IS NULL OR LOWER(c.sector) = LOWER(:sector)) " +
+                        "AND (:owner IS NULL OR c.ownerSubject = :owner) ORDER BY c.id", Company.class)
+                .setParameter("sector", sector)
+                .setParameter("owner", ownerSubject)
                 .getResultList();
     }
 
@@ -44,15 +52,6 @@ public class CompanyRepositoryImpl implements CompanyRepository {
     @Override
     public void delete(Company company) {
         em.remove(em.contains(company) ? company : em.merge(company));
-    }
-
-    @Override
-    public List<Company> findBySector(String sector) {
-        return em.createQuery(
-                        "SELECT c FROM Company c WHERE LOWER(c.sector) = LOWER(:sector) ORDER BY c.id",
-                        Company.class)
-                .setParameter("sector", sector)
-                .getResultList();
     }
 
     @Override
