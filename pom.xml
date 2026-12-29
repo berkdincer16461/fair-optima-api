@@ -93,11 +93,10 @@
             <artifactId>jakarta.persistence-api</artifactId>
         </dependency>
 
-        <!-- Argon2id Parola Hashleme için BouncyCastle -->
+        <!-- JWT dogrulama (OAuth 2.0 Resource Server). Parola ve ozel anahtar kimlik servisindedir -->
         <dependency>
-            <groupId>org.bouncycastle</groupId>
-            <artifactId>bcprov-jdk18on</artifactId>
-            <version>1.78.1</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
 
         <!-- Swagger / OpenAPI Dokümantasyonu -->

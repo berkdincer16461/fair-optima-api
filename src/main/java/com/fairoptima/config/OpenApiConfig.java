@@ -11,19 +11,22 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
-    private static final String SCHEME = "basicAuth";
+    private static final String SCHEME = "bearerAuth";
 
     @Bean
     public OpenAPI fairOptimaOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
                         .title("FairOptima REST API")
-                        .description("Kariyer Fuari Stant ve Kaynak Optimizasyon Sistemi")
+                        .description("Kariyer Fuari Stant ve Kaynak Optimizasyon Sistemi. "
+                                + "Token almak icin kimlik servisine POST /auth/login istegi gonderin, "
+                                + "donen accessToken degerini Authorize dugmesine yapistirin.")
                         .version("1.0.0"))
                 .components(new Components().addSecuritySchemes(SCHEME,
                         new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
-                                .scheme("basic")))
+                                .scheme("bearer")
+                                .bearerFormat("JWT")))
                 .addSecurityItem(new SecurityRequirement().addList(SCHEME));
     }
 }

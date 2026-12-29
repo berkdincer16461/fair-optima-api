@@ -15,6 +15,7 @@ public interface CompanyService {
     CompanyResponse update(Long id, CompanyRequest request);
     CompanyResponse patch(Long id, CompanyPatchRequest request);
     void delete(Long id);
+    Long findOwnCompanyId();
 
     CompanyProfileResponse getProfile(Long companyId);
     CompanyProfileResponse saveProfile(Long companyId, CompanyProfileRequest request);

@@ -67,11 +67,11 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional
     public ReservationResponse create(ReservationRequest request) {
-        CurrentUser.assertOwnsCompany(request.companyId());
         Booth booth = boothRepository.findById(request.boothId())
                 .orElseThrow(() -> new ResourceNotFoundException("Stant bulunamadı: " + request.boothId()));
         Company company = companyRepository.findById(request.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Şirket bulunamadı: " + request.companyId()));
+        CurrentUser.assertOwns(company.getOwnerSubject());
 
         validateBusinessRules(booth, request.startDate(), request.endDate(), request.requestedPowerKw(), request.requestedNetworkPorts(), null);
 
@@ -92,7 +92,6 @@ public class ReservationServiceImpl implements ReservationService {
     public ReservationResponse update(Long id, ReservationRequest request) {
         Reservation r = findReservationOrThrow(id);
         assertOwnsReservation(r);
-        CurrentUser.assertOwnsCompany(request.companyId());
         
         if (r.getStatus() != ReservationStatus.PENDING) {
             throw new BadRequestException("Sadece PENDING durumundaki rezervasyonlar güncellenebilir.");
@@ -102,6 +101,7 @@ public class ReservationServiceImpl implements ReservationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Stant bulunamadı: " + request.boothId()));
         Company company = companyRepository.findById(request.companyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Şirket bulunamadı: " + request.companyId()));
+        CurrentUser.assertOwns(company.getOwnerSubject());
 
         validateBusinessRules(booth, request.startDate(), request.endDate(), request.requestedPowerKw(), request.requestedNetworkPorts(), id);
 
@@ -260,9 +260,7 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     private void assertOwnsReservation(Reservation r) {
-        if (r.getCompany() != null) {
-            CurrentUser.assertOwnsCompany(r.getCompany().getId());
-        }
+        CurrentUser.assertOwns(r.getCompany().getOwnerSubject());
     }
 
     private Reservation findReservationOrThrow(Long id) {

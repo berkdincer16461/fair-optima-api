@@ -62,4 +62,11 @@ public class CompanyRepositoryImpl implements CompanyRepository {
                 .getResultStream()
                 .findFirst();
     }
+
+    @Override
+    public List<Company> findByOwnerSubject(String ownerSubject) {
+        return em.createQuery("SELECT c FROM Company c WHERE c.ownerSubject = :owner ORDER BY c.id", Company.class)
+                .setParameter("owner", ownerSubject)
+                .getResultList();
+    }
 }

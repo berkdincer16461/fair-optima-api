@@ -35,6 +35,7 @@ public class CompanyServiceImpl implements CompanyService {
     @Transactional
     public CompanyResponse create(CompanyRequest request) {
         Company company = new Company();
+        company.setOwnerSubject(CurrentUser.subject());
         apply(company, request);
         return toResponse(companyRepository.save(company));
     }
@@ -57,8 +58,7 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional
     public CompanyResponse update(Long id, CompanyRequest request) {
-        CurrentUser.assertOwnsCompany(id);
-        Company company = findOrThrow(id);
+        Company company = findOwnedOrThrow(id);
         apply(company, request);
         return toResponse(companyRepository.update(company));
     }
@@ -66,8 +66,7 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional
     public CompanyResponse patch(Long id, CompanyPatchRequest request) {
-        CurrentUser.assertOwnsCompany(id);
-        Company company = findOrThrow(id);
+        Company company = findOwnedOrThrow(id);
         if (request.name() != null) company.setName(request.name());
         if (request.sector() != null) company.setSector(request.sector());
         if (request.contactEmail() != null) company.setContactEmail(request.contactEmail());
@@ -92,16 +91,14 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional(readOnly = true)
     public CompanyProfileResponse getProfile(Long companyId) {
-        CurrentUser.assertOwnsCompany(companyId);
-        return toProfileResponse(companyId, findProfileOrThrow(findOrThrow(companyId)));
+        return toProfileResponse(companyId, findProfileOrThrow(findOwnedOrThrow(companyId)));
     }
 
     // Profil yoksa oluşturur, varsa tamamen günceller. persist çağrısı yok: cascade profili kendisi kaydeder.
     @Override
     @Transactional
     public CompanyProfileResponse saveProfile(Long companyId, CompanyProfileRequest request) {
-        CurrentUser.assertOwnsCompany(companyId);
-        Company company = findOrThrow(companyId);
+        Company company = findOwnedOrThrow(companyId);
         checkTaxNumberUnique(request.taxNumber(), companyId);
 
         CompanyProfile profile = company.getProfile() != null ? company.getProfile() : new CompanyProfile();
@@ -116,8 +113,7 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional
     public CompanyProfileResponse patchProfile(Long companyId, CompanyProfilePatchRequest request) {
-        CurrentUser.assertOwnsCompany(companyId);
-        Company company = findOrThrow(companyId);
+        Company company = findOwnedOrThrow(companyId);
         CompanyProfile profile = findProfileOrThrow(company);
         if (request.taxNumber() != null) {
             checkTaxNumberUnique(request.taxNumber(), companyId);
@@ -133,8 +129,7 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional
     public void deleteProfile(Long companyId) {
-        CurrentUser.assertOwnsCompany(companyId);
-        Company company = findOrThrow(companyId);
+        Company company = findOwnedOrThrow(companyId);
         findProfileOrThrow(company);
         company.setProfile(null);
         companyRepository.update(company);
@@ -157,6 +152,19 @@ public class CompanyServiceImpl implements CompanyService {
 
     private CompanyProfileResponse toProfileResponse(Long companyId, CompanyProfile p) {
         return new CompanyProfileResponse(companyId, p.getTaxNumber(), p.getPhone(), p.getAddress(), p.getEmployeeCount());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Long findOwnCompanyId() {
+        return companyRepository.findByOwnerSubject(CurrentUser.subject()).stream()
+                .map(Company::getId).findFirst().orElse(null);
+    }
+
+    private Company findOwnedOrThrow(Long id) {
+        Company company = findOrThrow(id);
+        CurrentUser.assertOwns(company.getOwnerSubject());
+        return company;
     }
 
     private Company findOrThrow(Long id) {

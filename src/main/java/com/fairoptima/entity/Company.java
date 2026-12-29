@@ -30,6 +30,10 @@ public class Company {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    /** Kaydı oluşturan kullanıcının JWT sub değeri. Sonradan değiştirilemez (updatable = false). */
+    @Column(name = "owner_subject", length = 36, updatable = false)
+    private String ownerSubject;
+
     // Sahip taraf Company'dir, bu yüzden LAZY gerçekten çalışır (şirket listesi profilleri yüklemez).
     // Profil şirketsiz anlamsızdır: şirket silinince (cascade) veya ilişki koparılınca (orphanRemoval) silinir.
     @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
@@ -58,4 +62,7 @@ public class Company {
 
     public CompanyProfile getProfile() { return profile; }
     public void setProfile(CompanyProfile profile) { this.profile = profile; }
+
+    public String getOwnerSubject() { return ownerSubject; }
+    public void setOwnerSubject(String ownerSubject) { this.ownerSubject = ownerSubject; }
 }
