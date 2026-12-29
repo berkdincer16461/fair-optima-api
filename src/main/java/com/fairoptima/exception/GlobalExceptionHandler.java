@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -81,6 +82,17 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleDatabaseDown(Exception ex) {
         log.error("Veritabanina erisilemiyor: {}", ex.getMessage());
         return build(HttpStatus.SERVICE_UNAVAILABLE, "Veritabanına şu anda erişilemiyor.");
+    }
+
+    // 429, 502, 503, 504: model hatası uygulamanın hatası değildir
+    @ExceptionHandler(AiException.class)
+    public ResponseEntity<ErrorResponse> handleAi(AiException ex) {
+        HttpStatus status = ex.getStatus();
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
+        if (ex.getRetryAfterSeconds() != null) {
+            response.header(HttpHeaders.RETRY_AFTER, ex.getRetryAfterSeconds().toString());
+        }
+        return response.body(new ErrorResponse(status.value(), status.getReasonPhrase(), ex.getMessage()));
     }
 
     @ExceptionHandler(Exception.class)

@@ -1,0 +1,8 @@
+Stant tipleri:
+{types}
+
+Şirketin sektörü: {sector}
+
+<ihtiyac>
+{requirements}
+</ihtiyac>

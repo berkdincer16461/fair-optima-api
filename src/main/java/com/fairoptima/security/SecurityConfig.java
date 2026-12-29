@@ -79,6 +79,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, CATALOG).hasAuthority("SCOPE_catalog:delete")
                 .requestMatchers(CATALOG).hasAuthority("SCOPE_catalog:write")
 
+                // Yapay zekâ işlevleri: yetki, model çağrılmadan önce denetlenir
+                .requestMatchers("/api/ai/**").hasAuthority("SCOPE_ai:use")
+
                 // 4. Diğer tüm istekler kimlik doğrulamasına tabi
                 .anyRequest().authenticated()
             )

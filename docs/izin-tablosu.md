@@ -17,7 +17,7 @@
 | Rezervasyon oluşturma, güncelleme, iptal, ek hizmet bağlama | `reservation:write` | ❌ | ✅ | ❌ | ✅ |
 | Rezervasyon silme | `reservation:delete` | ❌ | ✅ | ❌ | ✅ |
 | Rezervasyon onaylama ve reddetme | `reservation:approve` | ❌ | ❌ | ✅ | ✅ |
-| Yapay zekâ işlevleri (5. ve 6. aşama) | `ai:use` | ❌ | ✅ | ✅ | ✅ |
+| Yapay zekâ işlevleri: stant önerisi (`/api/ai/**`) | `ai:use` | ❌ | ✅ | ✅ | ✅ |
 | Actuator yönetim uçları | `ADMIN` rolü | ❌ | ❌ | ❌ | ✅ |
 
 ## Kayıt düzeyi (şirket, şirket profili, rezervasyon)
@@ -30,6 +30,8 @@
 | ADMIN | Tümü (`record:read-all`) | Tümü (`record:write-all`) |
 
 Bir rezervasyonun sahibi, rezervasyonu yapan şirketin sahibidir. Şirketin sahibi, kaydı oluşturan token'ın `sub` değeridir.
+
+Stant önerisi (`/api/ai/booth-suggestions`) aynı okuma kuralına uyar: COMPANY yalnızca kendi şirketi için öneri alabilir, başkasınınki 404 olur ve model çağrılmaz.
 
 ## Belge düzeyi (6. aşamada uygulanacak)
 
@@ -45,3 +47,7 @@ Bir rezervasyonun sahibi, rezervasyonu yapan şirketin sahibidir. Şirketin sahi
 | Token yok veya geçersiz | 401 |
 | İşlem izni yok | 403 |
 | İşlem izni var ama kayıt başkasına ait | 404 (kayıt hiç yokmuş gibi) |
+| Yapay zekâ kotası doldu | 429 (`Retry-After` başlığıyla) |
+| Model geçersiz çıktı üretti | 502 |
+| Modele erişilemiyor | 503 |
+| Model zamanında yanıt vermedi | 504 |
