@@ -1,0 +1,28 @@
+erDiagram
+    users ||--o{ user_roles : "rolleri"
+    roles ||--o{ user_roles : "verilir"
+    roles ||--o{ role_permissions : "izinleri"
+    permissions ||--o{ role_permissions : "verilir"
+
+    users {
+        varchar id PK "UUID, JWT sub"
+        varchar username UK
+        varchar password_hash "Argon2id"
+        bit enabled
+    }
+    roles {
+        bigint id PK
+        varchar name UK
+    }
+    permissions {
+        bigint id PK
+        varchar name UK "JWT scope"
+    }
+    user_roles {
+        varchar user_id PK, FK
+        bigint role_id PK, FK
+    }
+    role_permissions {
+        bigint role_id PK, FK
+        bigint permission_id PK, FK
+    }

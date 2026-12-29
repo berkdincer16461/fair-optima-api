@@ -16,15 +16,7 @@ YZMSEC319 Sunucu Uygulama Geliştirme, final projesi.
 
 ## Mimari
 
-```mermaid
-flowchart LR
-    I["İstemci (Postman, Swagger)"] -->|"1. POST /auth/login"| K["Kimlik servisi :8082"]
-    I -->|"2. Bearer token"| A["Ana API :8081"]
-    A -->|"açık anahtar (JWKS)"| K
-    K --> M[("MySQL")]
-    A --> M
-    A -->|"Spring AI"| O["Ollama :11434 (bilgisayarda)"]
-```
+![Mimari](docs/diyagramlar/mimari.png)
 
 - **Kimlik servisi** (`identity-service/`): kullanıcı, parola (Argon2id), rol ve izinler. RS256 imzalı, 15 dakikalık JWT üretir.
 - **Ana API** (kök klasör): iş kuralları. Parolayı ve özel anahtarı görmez, token'ı açık anahtarla doğrular.

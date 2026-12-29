@@ -1,0 +1,85 @@
+erDiagram
+    fairs ||--o{ halls : "salonları"
+    halls ||--o{ booths : "stantları"
+    booth_types ||--o{ booths : "tipi"
+    booths ||--o{ reservations : "rezervasyonları"
+    companies ||--o{ reservations : "yapar"
+    company_profiles |o--|| companies : "profili"
+    reservations ||--o{ reservation_extra_services : "ek hizmetleri"
+    extra_services ||--o{ reservation_extra_services : "bağlanır"
+
+    fairs {
+        bigint id PK
+        varchar name
+        varchar theme
+        date start_date
+        date end_date
+        varchar location
+        enum status
+    }
+    halls {
+        bigint id PK
+        bigint fair_id FK
+        varchar name
+        double area_square_meters
+        double max_power_kw
+        int max_network_ports
+    }
+    booth_types {
+        bigint id PK
+        varchar name UK
+        decimal price_multiplier
+        double default_power_kw
+        int default_network_ports
+    }
+    booths {
+        bigint id PK
+        bigint hall_id FK
+        bigint booth_type_id FK
+        varchar booth_code UK
+        double area_square_meters
+        decimal base_price
+        double required_power_kw
+        int network_ports
+        enum status
+    }
+    companies {
+        bigint id PK
+        bigint profile_id FK, UK
+        varchar owner_subject "JWT sub"
+        varchar name
+        varchar sector
+        varchar contact_email
+        varchar website
+        varchar description
+        datetime created_at
+    }
+    company_profiles {
+        bigint id PK
+        varchar tax_number UK
+        varchar phone
+        varchar address
+        int employee_count
+    }
+    reservations {
+        bigint id PK
+        bigint booth_id FK
+        bigint company_id FK
+        date start_date
+        date end_date
+        double requested_power_kw
+        int requested_network_ports
+        enum status
+        datetime created_at
+    }
+    extra_services {
+        bigint id PK
+        varchar name UK
+        varchar description
+        decimal daily_price
+        bit active
+    }
+    reservation_extra_services {
+        bigint reservation_id PK, FK
+        bigint extra_service_id PK, FK
+    }
